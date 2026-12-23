@@ -88,10 +88,10 @@ namespace Epacenur.Content
                 Skill = Skill, ToolType = "hatchet",
                 Yields = new[] { new NodeYield { ItemId = logs, Level = level, Xp = xp, LowChance = low, HighChance = high, Message = "You get some " + logName + "." } },
                 AttemptTicks = 4, FirstPersonTicks = 2, MinLives = minLives, MaxLives = maxLives, RespawnSeconds = respawn, Look = NodeLook.Tree,
-                Model = Trunk(trunk, size, h, id == Oak).Child(crown, 0f, h, 0f, scale: size, name: "crown"),
+                Model = Trunk(trunk, size, h, id == Oak, id != Pine).Child(crown, 0f, h, 0f, scale: size, name: "crown"),
                 EmptyModel = new Model()
                     .Include(Roots(trunk, size))
-                    .Cylinder(0f, 0.18f, 0f, 0.42f * size, 0.18f, 0.42f * size, trunk)
+                    .Cylinder(0f, 0.18f, 0f, 0.42f * size, 0.18f, 0.42f * size, trunk).Of(Finish.Bark)
                     .Cylinder(0f, 0.365f, 0f, 0.36f * size, 0.01f, 0.36f * size, new Rgb(0.78f, 0.64f, 0.42f))
                     .Cylinder(0f, 0.367f, 0f, 0.2f * size, 0.01f, 0.2f * size, new Rgb(0.68f, 0.54f, 0.34f)),  // a growth ring
                 StartMessage = "You swing your axe at the tree.",
@@ -123,147 +123,115 @@ namespace Epacenur.Content
         static Model Roots(Rgb bark, float size)
         {
             var m = new Model();
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 5; i++)
             {
                 // Each leans in from the ground outside the trunk to the trunk's side.
-                float a = i * 90f + 20f, r = 0.24f * size, rad = a * (float)System.Math.PI / 180f;
-                m.Capsule((float)System.Math.Sin(rad) * r, 0.1f, (float)System.Math.Cos(rad) * r, 0.2f * size, 0.2f * size, 0.2f * size, bark * 0.9f)
-                 .Turn(-60f, a, 0f);
+                float a = i * 72f + 20f, r = 0.24f * size, rad = a * (float)System.Math.PI / 180f;
+                m.Cone((float)System.Math.Sin(rad) * r, 0.16f * size, (float)System.Math.Cos(rad) * r, 0.24f * size, 0.62f * size, 0.2f * size, bark * 0.9f)
+                 .Turn(-24f - i % 2 * 8f, a, 0f).Of(Finish.Bark);
             }
             return m;
         }
 
-        /// A trunk narrowing as it rises, with darker bark streaks and a branch or two reaching into the crown.
-        static Model Trunk(Rgb bark, float size, float h, bool branchy)
+        /// A trunk narrowing as it rises, on up into the crown, with a branch or two reaching out.
+        static Model Trunk(Rgb bark, float size, float h, bool branchy, bool forks)
         {
             float r = 0.36f * size;  // the trunk's width
             var m = new Model().Include(Roots(bark, size))
-                .Cylinder(0f, h * 0.3f, 0f, r * 1.12f, h * 0.3f, r * 1.12f, bark)
-                .Cylinder(0f, h * 0.75f, 0f, r * 0.85f, h * 0.25f, r * 0.85f, bark * 1.05f)
-                .Cube(r * 0.4f, h * 0.3f, r * 0.33f, 0.05f, h * 0.45f, 0.05f, bark * 0.75f)   // darker streaks in the bark
-                .Cube(-r * 0.3f, h * 0.72f, -r * 0.25f, 0.05f, h * 0.3f, 0.05f, bark * 0.75f)
-                .Cylinder(r * 1.2f, h * 0.82f, 0f, 0.09f * size, 0.45f * size, 0.09f * size, bark).Turn(0f, 0f, -50f)
-                .Cylinder(-r, h * 0.9f, r * 0.6f, 0.08f * size, 0.4f * size, 0.08f * size, bark).Turn(30f, 0f, 45f);
+                .Cylinder(0f, h * 0.45f, 0f, r * 0.9f, h * 0.48f, r * 0.9f, bark)
+                .Cone(0f, h * 0.42f, 0f, r * 1.5f, h * 0.95f, r * 1.5f, bark)  // the foot, spreading out of the cylinder
+                .Cylinder(0f, h * 1.05f, r * 0.05f, r * 0.62f, h * 0.17f, r * 0.62f, bark).Turn(2f, 0f, 2f);
+            if (forks)
+                m.Cylinder(r * 1.2f, h * 0.88f, 0f, 0.12f * size, 0.5f * size, 0.12f * size, bark).Turn(0f, 0f, -48f)
+                .Cylinder(-r, h * 0.95f, r * 0.6f, 0.11f * size, 0.45f * size, 0.11f * size, bark).Turn(30f, 0f, 42f);
             if (branchy)
-                m.Cylinder(0f, h * 0.7f, -r * 1.3f, 0.1f * size, 0.55f * size, 0.1f * size, bark).Turn(-55f, 0f, 0f);
-            return m;
+                m.Cylinder(0f, h * 0.8f, -r * 1.3f, 0.14f * size, 0.6f * size, 0.14f * size, bark).Turn(-52f, 0f, 0f);
+            return m.AllOf(Finish.Bark);
         }
 
-        /// Clumps of leaves round a point: darker underneath, lighter on top, so the crown has some depth.
-        static Model Clumps(Model m, Rgb leaf, float cx, float cy, float cz, float radius, int count, float clump, int seed)
+        /// A mass of leaves, `wide` by `high` round a point: clumps all over it, darker underneath and in its heart and
+        /// lighter on top, so the crown has some depth.
+        static Model Canopy(Model m, Rgb leaf, float y, float wide, float high, int count, float clump, int seed, Finish kind = Finish.Leaf)
         {
+            m.Leaves(0f, y, 0f, wide * 1.1f, high * 1.1f, wide * 1.1f, leaf * 0.5f, kind).Turn(0f, seed * 50f, 0f);
             for (int i = 0; i < count; i++)
             {
-                float a = (i * 2.4f + seed) % 6.283f, y = ((i * 7 + seed) % 5) / 4f - 0.5f;  // spread round and up and down
-                float rr = radius * (1f - y * y * 0.6f);
-                float s = clump * (0.8f + ((i * 3 + seed) % 4) * 0.12f);
-                m.Sphere(cx + (float)System.Math.Cos(a) * rr, cy + y * radius * 0.8f, cz + (float)System.Math.Sin(a) * rr, s, s * 0.85f, s, leaf * (0.82f + (y + 0.5f) * 0.35f));
+                float up = 1f - 2f * (i + 0.5f) / count, r = (float)System.Math.Sqrt(1f - up * up), a = i * 2.4f + seed;
+                float jitter = ((i * 7 + seed * 3) % 5) / 4f - 0.5f, s = clump * (0.92f + jitter * 0.3f);
+                m.Leaves((float)System.Math.Cos(a) * r * wide * 0.5f, y + up * high * 0.5f, (float)System.Math.Sin(a) * r * wide * 0.5f, s, s * 0.88f, s,
+                    leaf * (0.86f + up * 0.16f + jitter * 0.14f), kind).Turn(jitter * 40f, a * 57.3f, 0f);
             }
             return m;
         }
 
         /// A plain tree's crown: a round mass of leaves.
-        static Model RoundCrown(Rgb leaf)
-        {
-            var m = new Model().Sphere(0f, 0.3f, 0f, 1.8f, 1.5f, 1.8f, leaf * 0.85f);
-            Clumps(m, leaf, 0f, 0.3f, 0f, 0.75f, 8, 1.05f, 1);
-            return m.Sphere(0.1f, 0.95f, -0.05f, 1.1f, 0.85f, 1.1f, leaf * 1.15f);
-        }
+        static Model RoundCrown(Rgb leaf) => Canopy(Canopy(new Model(), leaf, 0.35f, 1.35f, 1.1f, 11, 1.15f, 1), leaf * 1.08f, 1.05f, 0.6f, 0.4f, 4, 0.95f, 3);
 
         /// An oak's: broad and lumpy, wider than it is tall.
-        static Model OakCrown(Rgb leaf)
-        {
-            var m = new Model().Sphere(0f, 0.25f, 0f, 2.4f, 1.4f, 2.3f, leaf * 0.82f);
-            Clumps(m, leaf, 0f, 0.25f, 0f, 1.05f, 11, 1.05f, 3);
-            return m.Sphere(-0.2f, 0.8f, 0.15f, 1.3f, 0.8f, 1.3f, leaf * 1.12f).Sphere(0.55f, 0.7f, -0.35f, 0.9f, 0.6f, 0.9f, leaf * 1.18f);
-        }
+        static Model OakCrown(Rgb leaf) => Canopy(Canopy(new Model(), leaf, 0.3f, 2.1f, 1f, 16, 1.2f, 3), leaf * 1.07f, 0.95f, 1.15f, 0.5f, 6, 1.05f, 5);
 
-        /// A willow's: a dome with long fronds hanging all round it, nearly to the ground.
-        static Model WillowCrown(Rgb leaf)
-        {
-            var m = new Model().Sphere(0f, 0.3f, 0f, 2f, 1.3f, 2f, leaf * 0.9f).Sphere(0f, 0.75f, 0f, 1.3f, 0.8f, 1.3f, leaf * 1.1f);
-            for (int i = 0; i < 14; i++)
-            {
-                float a = i * 6.283f / 14f, r = 0.88f + (i % 2) * 0.12f, len = 0.75f + (i % 3) * 0.18f;
-                m.Capsule((float)System.Math.Cos(a) * r, -len + 0.1f, (float)System.Math.Sin(a) * r, 0.22f, len, 0.22f, leaf * (i % 2 == 0 ? 0.95f : 0.8f))
-                 .Turn((float)System.Math.Sin(a) * 8f, 0f, -(float)System.Math.Cos(a) * 8f);  // hanging slightly outwards
-            }
-            return m;
-        }
+        /// A willow's: a dome with long strands hanging all round it, nearly to the ground.
+        static Model WillowCrown(Rgb leaf) =>
+            Canopy(new Model(), leaf, 0.55f, 1.5f, 0.8f, 10, 1.1f, 2)
+                .Fronds(0f, -0.35f, 0f, 2.3f, 2.2f, 2.3f, leaf)
+                .Fronds(0f, -0.15f, 0f, 1.7f, 2f, 1.7f, leaf * 0.82f).Turn(0f, 17f, 0f)
+                .Fronds(0f, 0.1f, 0f, 2f, 1.5f, 2f, leaf * 1.1f).Turn(0f, 9f, 0f);
 
         /// A maple's: a tall crown in autumn reds, oranges and golds.
         static Model MapleCrown(Rgb leaf)
         {
             var red = new Rgb(0.72f, 0.2f, 0.1f);
             var gold = new Rgb(0.92f, 0.62f, 0.15f);
-            var m = new Model().Sphere(0f, 0.45f, 0f, 1.8f, 1.9f, 1.8f, leaf * 0.85f);
-            Clumps(m, leaf, 0f, 0.4f, 0f, 0.7f, 5, 1f, 2);
-            Clumps(m, red, 0f, 0.55f, 0f, 0.72f, 4, 0.9f, 5);
-            Clumps(m, gold, 0f, 0.7f, 0f, 0.55f, 3, 0.8f, 4);
-            return m.Sphere(0f, 1.3f, 0f, 0.9f, 0.8f, 0.9f, leaf * 1.1f);
+            var m = Canopy(new Model(), leaf, 0.45f, 1.4f, 1.3f, 9, 1.1f, 2);
+            Canopy(m, red, 0.55f, 1.3f, 1.2f, 5, 0.95f, 5);
+            return Canopy(m, gold, 1.2f, 0.7f, 0.6f, 5, 0.8f, 4);
         }
 
         /// A birch's: light and airy, small clumps of leaves spread high and loose.
-        static Model BirchCrown(Rgb leaf)
-        {
-            var m = new Model().Sphere(0f, 0.6f, 0f, 1.2f, 1.7f, 1.2f, leaf * 0.85f);
-            Clumps(m, leaf, 0f, 0.7f, 0f, 0.6f, 9, 0.7f, 6);
-            return m.Sphere(0.1f, 1.55f, 0f, 0.6f, 0.6f, 0.6f, leaf * 1.15f);
-        }
+        static Model BirchCrown(Rgb leaf) => Canopy(Canopy(new Model(), leaf, 0.5f, 1.05f, 1.3f, 10, 0.78f, 6), leaf * 1.1f, 1.45f, 0.45f, 0.6f, 4, 0.6f, 2);
 
-        /// A pine's: tiers of dark needles, each narrower than the one below, to a sharp top.
+        /// A pine's: tiers of drooping boughs, each narrower than the one below, to a sharp top.
         static Model PineCrown(Rgb leaf)
         {
-            var m = new Model();
-            for (int k = 0; k < 5; k++)
+            var m = new Model().Cylinder(0f, 0.9f, 0f, 0.16f, 1.5f, 0.16f, new Rgb(0.33f, 0.25f, 0.18f)).Of(Finish.Bark);
+            for (int k = 0; k < 8; k++)
             {
-                float w = 2.2f - k * 0.42f;
-                m.Cylinder(0f, -0.5f + k * 0.62f, 0f, w, 0.16f, w, leaf * (0.82f + k * 0.07f));
-                m.Cylinder(0f, -0.32f + k * 0.62f, 0f, w * 0.72f, 0.14f, w * 0.72f, leaf * (0.9f + k * 0.07f));
+                float w = 2.5f - k * 0.29f;
+                m.Boughs(0f, -0.75f + k * 0.47f, 0f, w, 0.75f, w, leaf * (0.85f + k * 0.05f)).Turn(0f, k * 23f, 0f);
             }
-            return m.Cylinder(0f, 2.75f, 0f, 0.22f, 0.35f, 0.22f, leaf * 1.2f);
+            return m.Boughs(0f, 2.95f, 0f, 0.42f, 0.9f, 0.42f, leaf * 1.2f);
         }
 
         /// A blossom tree's: a round crown thick with pink flowers, a few green leaves showing through.
         static Model BlossomCrown(Rgb blossom)
         {
-            var m = new Model().Sphere(0f, 0.3f, 0f, 1.9f, 1.4f, 1.9f, new Rgb(0.4f, 0.55f, 0.28f));
-            Clumps(m, blossom, 0f, 0.35f, 0f, 0.78f, 10, 0.95f, 2);
-            Clumps(m, new Rgb(0.98f, 0.9f, 0.93f), 0f, 0.5f, 0f, 0.7f, 4, 0.55f, 7);
-            return m.Sphere(0f, 0.95f, 0f, 1.1f, 0.75f, 1.1f, blossom * 1.05f);
+            var m = Canopy(new Model(), new Rgb(0.4f, 0.55f, 0.28f), 0.3f, 1.2f, 0.9f, 4, 0.95f, 4);
+            Canopy(m, blossom, 0.4f, 1.5f, 1.05f, 13, 1.05f, 2, Finish.Petal);
+            return Canopy(m, blossom * 1.08f, 1.05f, 0.6f, 0.4f, 4, 0.85f, 7, Finish.Petal);
         }
 
         /// A dead tree's: bare, crooked branches.
         static Model DeadCrown(Rgb bark)
         {
             var m = new Model();
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < 7; i++)
             {
-                float a = i * 60f + (i % 2) * 17f, rad = a * (float)System.Math.PI / 180f;
-                float len = 0.6f + (i % 3) * 0.2f, lean = 40f + (i % 3) * 12f;
-                m.Cylinder((float)System.Math.Sin(rad) * 0.35f, -0.3f + (i % 3) * 0.3f, (float)System.Math.Cos(rad) * 0.35f, 0.09f, len, 0.09f, bark * (0.9f + (i % 2) * 0.1f))
-                 .Turn(lean * (float)System.Math.Cos(rad), 0f, -lean * (float)System.Math.Sin(rad));
-                m.Cylinder((float)System.Math.Sin(rad) * 0.9f, 0.35f + (i % 3) * 0.3f, (float)System.Math.Cos(rad) * 0.9f, 0.05f, 0.3f, 0.05f, bark * 0.85f)
-                 .Turn(-20f * (float)System.Math.Cos(rad), 0f, 20f * (float)System.Math.Sin(rad));
+                float a = i * 51.4f + (i % 2) * 17f, rad = a * (float)System.Math.PI / 180f, sin = (float)System.Math.Sin(rad), cos = (float)System.Math.Cos(rad);
+                float len = 0.6f + (i % 3) * 0.2f, lean = 38f + (i % 3) * 12f, up = -0.3f + (i % 3) * 0.3f;
+                m.Cylinder(sin * 0.35f, up, cos * 0.35f, 0.1f, len, 0.1f, bark * (0.9f + (i % 2) * 0.1f)).Turn(lean * cos, 0f, -lean * sin);
+                m.Cylinder(sin * 0.9f, up + 0.65f, cos * 0.9f, 0.055f, 0.36f, 0.055f, bark * 0.9f).Turn(-20f * cos, 0f, 20f * sin);
+                m.Cylinder(sin * 0.75f + cos * 0.16f, up + 0.5f, cos * 0.75f - sin * 0.16f, 0.04f, 0.3f, 0.04f, bark * 0.85f).Turn(20f * cos + 50f * sin, 0f, -20f * sin + 50f * cos);
             }
-            return m.Cylinder(0f, 0.2f, 0f, 0.12f, 0.6f, 0.12f, bark);
+            return m.Cylinder(0f, 0.3f, 0f, 0.14f, 0.75f, 0.14f, bark).AllOf(Finish.Bark);
         }
 
-        /// A yew's: dark tiers of needles, narrowing to a point.
+        /// A yew's: dark and dense, in shaggy tiers narrowing to a point.
         static Model YewCrown(Rgb leaf)
         {
             var m = new Model();
             for (int k = 0; k < 4; k++)
-            {
-                float w = 2.3f - k * 0.5f;
-                m.Sphere(0f, -0.3f + k * 0.62f, 0f, w, 0.75f, w, leaf * (0.85f + k * 0.1f));
-                for (int i = 0; i < 5; i++)  // shaggy edges
-                {
-                    float a = i * 1.2566f + k * 0.6f;
-                    m.Sphere((float)System.Math.Cos(a) * w * 0.38f, -0.38f + k * 0.62f, (float)System.Math.Sin(a) * w * 0.38f, w * 0.38f, 0.45f, w * 0.38f, leaf * 0.8f);
-                }
-            }
-            return m.Sphere(0f, 2.2f, 0f, 0.4f, 0.6f, 0.4f, leaf * 1.2f);
+                Canopy(m, leaf * (0.9f + k * 0.07f), -0.25f + k * 0.62f, 1.6f - k * 0.38f, 0.4f, 9 - k * 2, 0.95f - k * 0.08f, k + 1, Finish.Needle);
+            return m.Leaves(0f, 2.25f, 0f, 0.6f, 0.9f, 0.6f, leaf * 1.2f, Finish.Needle);
         }
     }
 }

@@ -15,6 +15,7 @@ namespace Epacenur.Runtime
                 .Cube(0f, 2.55f, 0f, 0.36f, 0.05f, 0.36f, Iron)
                 .Cube(0f, 2.82f, 0f, 0.42f, 0.06f, 0.42f, Iron)
                 .Cylinder(0f, 2.92f, 0f, 0.12f, 0.06f, 0.12f, Iron)
+                .Cube(0f, 2.69f, 0f, 0.27f, 0.24f, 0.27f, new Rgb(0.5f, 0.52f, 0.5f)).Of(Finish.Glass)
                 .Cube(0f, 2.69f, 0f, 0.28f, 0.24f, 0.28f, Flame).Glowing();
 
         Light glow;

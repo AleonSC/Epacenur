@@ -50,6 +50,7 @@ namespace Epacenur.Runtime
             flameParts = new Transform[built.childCount];
             for (int i = 0; i < flameParts.Length; i++)
                 flameParts[i] = built.GetChild(i);
+            Airborne.Smoke(t, new Vector3(0f, 0.6f, 0f), 0.6f);
             AddLight(new Vector3(0f, 0.6f, 0f), new Color(1f, 0.6f, 0.25f), 5f, 1.5f);
 
             var box = gameObject.AddComponent<BoxCollider>();

@@ -9,7 +9,7 @@ namespace Epacenur.Runtime
     /// texture's own light and dark break up the edges (a rock's cracks show first).
     public sealed class GroundBlend
     {
-        public const float Detail = 0.5f, Edge = 0.2f;  // how much each texture's brightness pushes it through; how soft the edges
+        public const float Detail = 0.7f, Edge = 0.22f;  // how much each texture's height pushes it through; how soft the edges
 
         public readonly int X0, Z0, Size, N;
         public readonly float[] Heights;

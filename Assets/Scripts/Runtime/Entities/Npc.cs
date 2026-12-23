@@ -51,7 +51,7 @@ namespace Epacenur.Runtime
             npc.rng = rng;
             npc.Hitpoints = def.Hitpoints;
             npc.nextWander = Time.time + 1f + (float)rng.NextDouble() * 4f;
-            npc.model = ModelBuilder.Build(def.Model, go.transform);
+            npc.model = ModelBuilder.Build(def.Model, go.transform, "Model", true);
             // A trigger, so it can be clicked and aimed at without pushing anyone around.
             var col = go.AddComponent<CapsuleCollider>();
             col.isTrigger = true;

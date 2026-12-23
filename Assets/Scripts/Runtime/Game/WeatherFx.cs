@@ -23,6 +23,7 @@ namespace Epacenur.Runtime
         int active;
         bool snowing;
         AudioSource rain;
+        float wet;  // how wet the rain has left things (0..1)
         float flash, nextThunder = 8f, thunderIn = -1f, thunderLoud;
         System.Random rng;
 
@@ -71,6 +72,8 @@ namespace Epacenur.Runtime
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             r.receiveShadows = false;
 
+            Airborne.Drift(transform);
+
             rain = gameObject.AddComponent<AudioSource>();
             rain.clip = Sfx.ClipFor(Sound.Rain);
             rain.loop = true;
@@ -86,6 +89,7 @@ namespace Epacenur.Runtime
             if (mesh != null)
                 Destroy(mesh);
             Shader.SetGlobalVector("_EpWind", Vector4.zero);
+            Shader.SetGlobalFloat("_EpWet", 0f);
         }
 
         void Update()
@@ -125,6 +129,10 @@ namespace Epacenur.Runtime
             var wind = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * strength;
             Shader.SetGlobalVector("_EpWind", new Vector4(wind.x, wind.y, strength, 0f));
             Shader.SetGlobalFloat("_EpTime", t);
+
+            // Rain wets things in half a minute, and they take a few to dry.
+            wet = Mathf.MoveTowards(wet, Mathf.Clamp01((float)Here.Rain * 1.6f), dt / (Here.Rain > 0.05 ? 30f : 150f));
+            Shader.SetGlobalFloat("_EpWet", g.Clock.Underground ? 0f : wet);
 
             Storms(dt);
             g.Clock.Overcast = (float)Here.Clouds;

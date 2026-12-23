@@ -5,24 +5,22 @@ namespace Epacenur.Content
     /// Colours and shapes several modules share.
     public static class Looks
     {
-        /// A craggy rock (about a tile across, three quarters high): tilted blocks of `stone` heaped on a darker
-        /// slab, lighter on top, a crack, and loose stones round its foot. `seed` gives each kind of rock its own
+        /// A craggy rock (about a tile across, three quarters high): boulders of `stone` leaning together on a
+        /// darker one, lighter on top, and loose stones round their foot. `seed` gives each kind of rock its own
         /// shape (each one is also turned and sized a little differently where it stands).
         public static Model Crag(Rgb stone, int seed)
         {
             var rng = new System.Random(seed);
             System.Func<float, float> wiggle = range => ((float)rng.NextDouble() - 0.5f) * 2f * range;
             var m = new Model()
-                .Cube(0f, 0.1f, 0f, 1f, 0.22f, 0.88f, stone * 0.78f).Turn(wiggle(3f), 20f + wiggle(25f), wiggle(3f))                       // the slab it sits on
-                .Cube(0.02f, 0.36f, 0f, 0.7f, 0.6f, 0.64f, stone).Turn(8f + wiggle(6f), 35f + wiggle(30f), 12f + wiggle(6f))                // the main block
-                .Cube(0.27f, 0.28f, 0.2f, 0.5f, 0.44f, 0.46f, stone * 0.9f).Turn(-12f + wiggle(8f), 70f + wiggle(30f), 18f + wiggle(8f))
-                .Cube(-0.28f, 0.26f, -0.13f, 0.48f, 0.42f, 0.5f, stone * 1.05f).Turn(15f + wiggle(8f), 10f + wiggle(30f), -14f + wiggle(8f))
-                .Cube(-0.04f, 0.6f, 0.02f, 0.42f, 0.22f, 0.38f, stone * 1.14f).Turn(18f + wiggle(8f), 50f + wiggle(40f), -10f + wiggle(8f))  // a lighter cap
-                .Cube(0.06f, 0.42f, 0.31f, 0.03f, 0.34f, 0.04f, stone * 0.45f).Turn(0f, 35f, 22f);                                          // a crack
+                .Boulder(0f, 0.08f, 0f, 1.12f, 0.42f, 1f, stone * 0.8f).Turn(wiggle(3f), 20f + wiggle(25f), wiggle(3f))                     // the one they sit on
+                .Boulder(0.02f, 0.36f, 0f, 0.86f, 0.8f, 0.78f, stone).Turn(8f + wiggle(6f), 35f + wiggle(30f), 12f + wiggle(6f))             // the main one
+                .Boulder(0.27f, 0.27f, 0.2f, 0.62f, 0.58f, 0.58f, stone * 0.92f).Turn(-12f + wiggle(8f), 70f + wiggle(30f), 18f + wiggle(8f))
+                .Boulder(-0.28f, 0.25f, -0.13f, 0.6f, 0.54f, 0.62f, stone * 1.05f).Turn(15f + wiggle(8f), 10f + wiggle(30f), -14f + wiggle(8f));
             for (int i = 0; i < 3; i++)  // loose stones round the foot
             {
-                float a = i * 2.2f + wiggle(0.5f), r = 0.52f + wiggle(0.06f), s = 0.11f + (float)rng.NextDouble() * 0.07f;
-                m.Cube((float)System.Math.Cos(a) * r, s * 0.4f, (float)System.Math.Sin(a) * r, s, s * 0.8f, s * 1.1f, stone * (0.85f + i * 0.08f))
+                float a = i * 2.2f + wiggle(0.5f), r = 0.54f + wiggle(0.06f), s = 0.15f + (float)rng.NextDouble() * 0.09f;
+                m.Boulder((float)System.Math.Cos(a) * r, s * 0.3f, (float)System.Math.Sin(a) * r, s, s * 0.8f, s * 1.1f, stone * (0.85f + i * 0.08f))
                     .Turn(wiggle(20f), wiggle(180f), wiggle(20f));
             }
             return m;
@@ -113,7 +111,7 @@ namespace Epacenur.Content
             for (int k = 0; k < 3; k++)
             {
                 float lx = -0.08f + k * 0.08f, ly = 0.06f + (k == 1 ? 0.08f : 0f), lz = k * 0.04f;
-                m.Cylinder(lx, ly, lz, 0.1f, 0.2f, 0.1f, k == 1 ? bark * 0.85f : bark).Turn(0f, 0f, 90f)
+                m.Cylinder(lx, ly, lz, 0.1f, 0.2f, 0.1f, k == 1 ? bark * 0.85f : bark).Turn(0f, 0f, 90f).Of(Finish.Bark)
                  .Cylinder(lx - 0.2f, ly, lz, 0.09f, 0.004f, 0.09f, end).Turn(0f, 0f, 90f);  // the cut end
             }
             return m;
@@ -158,7 +156,7 @@ namespace Epacenur.Content
             .Rect(13f, 16f, 4f, 3f, ore).Rect(21f, 13f, 4f, 3f, ore).Rect(24f, 22f, 4f, 3f, ore).Rect(15f, 25f, 4f, 3f, ore);
 
         public static Model OreModel(Rgb ore) => new Model()
-            .Sphere(0f, 0.07f, 0f, 0.22f, 0.15f, 0.2f, Rock)
+            .Boulder(0f, 0.07f, 0f, 0.25f, 0.18f, 0.23f, Rock)
             .Sphere(0.05f, 0.11f, 0.04f, 0.08f, 0.05f, 0.08f, ore)
             .Sphere(-0.06f, 0.1f, -0.03f, 0.07f, 0.05f, 0.07f, ore);
     }

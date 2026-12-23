@@ -5,21 +5,19 @@ using UnityEngine;
 namespace Epacenur.Runtime
 {
     /// Builds the models content describes (Core: Model) out of Unity's primitive shapes. Each model's solid
-    /// parts are merged into one mesh (a sub-mesh per colour), worked out once per model and shared by everything
+    /// parts are merged into one mesh (a sub-mesh per finish), worked out once per model and shared by everything
     /// built from it: one renderer instead of one per part, which is far cheaper with thousands of trees about.
     /// Glowing parts (flames: they flicker) and named children (a tree's crown: it shakes) stay objects of their own.
     public static class ModelBuilder
     {
         static readonly Dictionary<Color, Material> glowCache = new Dictionary<Color, Material>();
         static readonly Dictionary<Model, Baked> baked = new Dictionary<Model, Baked>();
-        static readonly Dictionary<PrimitiveType, Mesh> shapes = new Dictionary<PrimitiveType, Mesh>();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
             glowCache.Clear();
             baked.Clear();
-            shapes.Clear();
         }
 
         /// A model's solid parts merged: the mesh and a material for each of its sub-meshes (null mesh: none).
@@ -34,14 +32,19 @@ namespace Epacenur.Runtime
 
         /// Builds `model` as a new child of `parent` (or at the root when parent is null) and returns it.
         /// Nothing gets a collider: the caller adds one that suits it.
-        public static Transform Build(Model model, Transform parent, string name = "Model")
+        /// `alive`: it's a creature, so its colours don't say what it's made of (a brown cow isn't wood).
+        public static Transform Build(Model model, Transform parent, string name = "Model", bool alive = false)
         {
             var root = new GameObject(name).transform;
             root.SetParent(parent, false);
+            living = alive;
             if (model != null)
                 Fill(model, root, false);
+            living = false;
             return root;
         }
+
+        static bool living;
 
         /// Children by this name sway in the wind (a tree's crown).
         public const string Swaying = "crown";
@@ -117,70 +120,131 @@ namespace Epacenur.Runtime
             }
         }
 
-        /// The model's solid parts, and its unnamed children's, merged into one mesh with a sub-mesh per colour.
+        /// What's being put together: the corners of all the parts of one finish.
+        internal sealed class Batch
+        {
+            public readonly List<Vector3> Verts = new List<Vector3>(), Normals = new List<Vector3>();
+            public readonly List<Vector2> Uv = new List<Vector2>();
+            public readonly List<Color> Colours = new List<Color>();
+            public readonly List<int> Tris = new List<int>();
+        }
+
+        /// The model's solid parts, and its unnamed children's, merged into one mesh with a sub-mesh per finish; their
+        /// colours are in their corners.
         static Baked Bake(Model model, bool sway)
         {
             if (baked.TryGetValue(model, out var b))
                 return b;
-            var byColour = new Dictionary<Color, List<CombineInstance>>();
-            Collect(model, Matrix4x4.identity, byColour);
+            var batches = new Dictionary<Finish, Batch>();
+            int parts = 0;
+            Collect(model, Matrix4x4.identity, batches, ref parts);
             b = new Baked();
-            if (byColour.Count > 0)
-            {
-                var parts = new CombineInstance[byColour.Count];
-                b.Materials = new Material[byColour.Count];
-                int i = 0;
-                foreach (var kv in byColour)
-                {
-                    var one = new Mesh();
-                    one.CombineMeshes(kv.Value.ToArray(), true, true);
-                    parts[i] = new CombineInstance { mesh = one, transform = Matrix4x4.identity };
-                    b.Materials[i] = sway ? Visuals.SwayMat(kv.Key, CrownSway, false) : Visuals.Mat(kv.Key);
-                    i++;
-                }
-                b.Mesh = new Mesh { name = "Model" };
-                b.Mesh.CombineMeshes(parts, false, false);
-                b.Mesh.RecalculateBounds();
-                foreach (var p in parts)
-                    Object.Destroy(p.mesh);
-            }
+            if (batches.Count > 0)
+                b.Mesh = ToMesh(batches, "Model", sway ? CrownSway : 0f, out b.Materials);
             baked[model] = b;
             return b;
         }
 
-        static void Collect(Model model, Matrix4x4 m, Dictionary<Color, List<CombineInstance>> byColour)
+        /// One mesh of all the batches, a sub-mesh each, and the materials they wear. `sway`: how far the wind moves them.
+        internal static Mesh ToMesh(Dictionary<Finish, Batch> batches, string name, float sway, out Material[] mats)
+        {
+            var verts = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var uv = new List<Vector2>();
+            var colours = new List<Color>();
+            foreach (var kv in batches)
+            {
+                int start = verts.Count;
+                for (int i = 0; i < kv.Value.Tris.Count; i++)
+                    kv.Value.Tris[i] += start;
+                verts.AddRange(kv.Value.Verts);
+                normals.AddRange(kv.Value.Normals);
+                uv.AddRange(kv.Value.Uv);
+                colours.AddRange(kv.Value.Colours);
+            }
+            var mesh = new Mesh { name = name };
+            if (verts.Count > 65000)
+                mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            mesh.vertices = verts.ToArray();
+            mesh.normals = normals.ToArray();
+            mesh.uv = uv.ToArray();
+            mesh.colors = colours.ToArray();
+            mesh.subMeshCount = batches.Count;
+            mats = new Material[batches.Count];
+            int part = 0;
+            foreach (var kv in batches)
+            {
+                mesh.SetTriangles(kv.Value.Tris, part);
+                // (Without the shaders: one plain colour for the lot.)
+                mats[part++] = Finishes.ForModels(kv.Key, sway) ?? Visuals.Mat(kv.Value.Colours[0].gamma);
+            }
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        static void Collect(Model model, Matrix4x4 m, Dictionary<Finish, Batch> batches, ref int count)
         {
             foreach (var p in model.Parts)
             {
                 if (p.Glow)
                     continue;
                 var c = ToColor(p.Colour);
-                if (!byColour.TryGetValue(c, out var list))
-                    byColour[c] = list = new List<CombineInstance>();
-                list.Add(new CombineInstance
-                {
-                    mesh = PrimitiveMesh(ToPrimitive(p.Shape)),
-                    transform = m * Matrix4x4.TRS(ToVector(p.Position), Quaternion.Euler(ToVector(p.Rotation)), ToVector(p.Scale)),
-                });
+                var finish = p.Finish != Finish.Guess ? p.Finish : Finishes.Guess(c, !living && (p.Shape == Shape.Cube || p.Shape == Shape.Cylinder));
+                if (!batches.TryGetValue(finish, out var b))
+                    batches[finish] = b = new Batch();
+                var size = ToVector(p.Scale);
+                AddForm(b, Shapes.Get(p.Shape, count++), p.Shape, finish, c, size, m * Matrix4x4.TRS(ToVector(p.Position), Quaternion.Euler(ToVector(p.Rotation)), size));
             }
             foreach (var ch in model.Children)
             {
                 if (ch.Name != null)
                     continue;
                 float s = ch.Scale == 0f ? 1f : ch.Scale;
-                Collect(ch.Model, m * Matrix4x4.TRS(ToVector(ch.Position), Quaternion.Euler(ToVector(ch.Rotation)), Vector3.one * s), byColour);
+                Collect(ch.Model, m * Matrix4x4.TRS(ToVector(ch.Position), Quaternion.Euler(ToVector(ch.Rotation)), Vector3.one * s), batches, ref count);
             }
         }
 
-        /// Unity's mesh for a primitive shape (taken once from a throwaway primitive).
-        static Mesh PrimitiveMesh(PrimitiveType type)
+        internal static void AddForm(Batch b, Shapes.Form form, Shape shape, Finish finish, Color colour, Vector3 size, Matrix4x4 m)
         {
-            if (shapes.TryGetValue(type, out var mesh) && mesh != null)
-                return mesh;
-            var go = GameObject.CreatePrimitive(type);
-            mesh = go.GetComponent<MeshFilter>().sharedMesh;
-            Object.Destroy(go);
-            return shapes[type] = mesh;
+            int start = b.Verts.Count;
+            var turn = m.inverse.transpose;
+            // Vertex colours aren't converted from gamma as material colours are.
+            var c = Visuals.Working(colour);
+            for (int i = 0; i < form.Verts.Length; i++)
+            {
+                b.Verts.Add(m.MultiplyPoint3x4(form.Verts[i]));
+                b.Normals.Add(turn.MultiplyVector(form.Normals[i]).normalized);
+                b.Uv.Add(Finishes.IsLeafy(finish) ? form.Uv[i] : InTiles(form, i, shape, finish, size));
+                float shade = form.Shade != null ? form.Shade[i] : 1f;
+                b.Colours.Add(new Color(c.r * shade, c.g * shade, c.b * shade, shade));
+            }
+            foreach (int t in form.Tris)
+                b.Tris.Add(start + t);
+        }
+
+        /// A corner's texture coordinates in tiles, for a part `size` big: flat on to each side of a box, or round and
+        /// along what's round. A grain runs along the longest side.
+        static Vector2 InTiles(Shapes.Form form, int i, Shape shape, Finish finish, Vector3 size)
+        {
+            Vector3 n = form.Normals[i], p = Vector3.Scale(form.Verts[i], size);
+            bool grain = Finishes.Grained(finish);
+            if (shape == Shape.Cube)
+            {
+                if (grain && Mathf.Max(size.y, size.z) > size.x)
+                {
+                    p = size.y > size.z ? new Vector3(p.y, p.x, p.z) : new Vector3(p.z, p.y, p.x);
+                    n = size.y > size.z ? new Vector3(n.y, n.x, n.z) : new Vector3(n.z, n.y, n.x);
+                }
+                float ax = Mathf.Abs(n.x), ay = Mathf.Abs(n.y), az = Mathf.Abs(n.z);
+                return az >= ax && az >= ay ? new Vector2(p.x, p.y) : ay >= ax ? new Vector2(p.x, p.z) : new Vector2(p.z, p.y);
+            }
+            float wide = (size.x + size.z) / 2f;
+            var uv = form.Uv[i];
+            if (shape == Shape.Boulder || (shape == Shape.Cylinder && Mathf.Abs(n.y) > 0.9f))
+                return uv * wide;  // flat on
+            // Round it, a whole number of textures (so it meets itself), and along it.
+            float around = Mathf.Max(1f, Mathf.Round(wide * Mathf.PI / Finishes.SizeOf(finish))) * Finishes.SizeOf(finish);
+            return grain ? new Vector2(uv.y * size.y, uv.x * around) : new Vector2(uv.x * around, uv.y * size.y);
         }
 
         /// A self-lit material (flames, a furnace's mouth).

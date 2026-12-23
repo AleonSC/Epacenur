@@ -53,8 +53,8 @@ namespace Epacenur.Runtime
                 lantern.transform.localPosition = new Vector3(0f, 2.2f, 0f);
                 lantern.type = LightType.Point;
                 lantern.color = new Color(1f, 0.85f, 0.65f);
-                lantern.range = 7f;
-                lantern.intensity = 1.1f;
+                lantern.range = 10f;
+                lantern.intensity = 1.25f;
                 lantern.shadows = LightShadows.None;
             }
             if (lantern.enabled != on)

@@ -16,7 +16,8 @@ namespace Epacenur.Runtime
         public static float MouseSensitivity = 2.2f;
 
         PlayerController player;
-        float orbitYaw = 0f, orbitPitch = 52f, distance = 13f;
+        float orbitYaw = 0f, orbitPitch = 38f, distance = 14f;
+        const float LowestPitch = 6f, HighestPitch = 85f;
         float lookYaw, lookPitch;
         Vector3 focus;
         // What you hold in first person (your weapon, or the tool for what you aim at), built on first use.
@@ -75,10 +76,10 @@ namespace Epacenur.Runtime
         void ApplyLens()
         {
             Cam.fieldOfView = Mode == ViewMode.FirstPerson ? 72f : 50f;
-            Cam.nearClipPlane = Mode == ViewMode.FirstPerson ? 0.05f : 0.3f;
-            Cam.farClipPlane = 150f;  // the fog hides everything past 140
-            // Small things (trees, rocks, buildings) stop being drawn a little nearer, deep in the fog: far fewer
-            // to draw. The ground and water (World.FarLayer) go on to the far clip.
+            Cam.nearClipPlane = Mode == ViewMode.FirstPerson ? 0.08f : 0.3f;
+            Cam.farClipPlane = DayNight.WorldEdge + 50f;  // past the far hills (FarLand), where the air hides everything
+            // Trees, rocks and buildings stop being drawn where the loaded chunks end, and grass sooner: far fewer to
+            // draw. The ground and water (World.FarLayer) go on to the far clip.
             var cull = new float[32];
             for (int i = 0; i < cull.Length; i++)
                 cull[i] = i == World.FarLayer ? 0f : i == World.DetailLayer ? World.DetailCullDistance : World.NearCullDistance;
@@ -108,13 +109,21 @@ namespace Epacenur.Runtime
             }
             if (!Game.Instance.Hud.IsMouseOverUi())
                 distance *= 1f - Input.mouseScrollDelta.y * 0.1f;
-            orbitPitch = Mathf.Clamp(orbitPitch, 20f, 85f);
+            orbitPitch = Mathf.Clamp(orbitPitch, LowestPitch, HighestPitch);
             distance = Mathf.Clamp(distance, 4f, 30f);
 
             focus = Vector3.Lerp(focus, player.transform.position, 1f - Mathf.Exp(-12f * dt));
             var rot = Quaternion.Euler(orbitPitch, orbitYaw, 0f);
             Vector3 lookAt = focus + Vector3.up * 1f;
-            transform.SetPositionAndRotation(lookAt - rot * Vector3.forward * distance, rot);
+            var at = lookAt - rot * Vector3.forward * distance;
+            // Looking out low across the land, stay above it.
+            float ground = Game.Instance.World.GroundUnder(at) + 0.5f;
+            if (at.y < ground)
+            {
+                at.y = ground;
+                rot = Quaternion.LookRotation(lookAt - at);
+            }
+            transform.SetPositionAndRotation(at, rot);
         }
 
         void UpdateFirstPerson()

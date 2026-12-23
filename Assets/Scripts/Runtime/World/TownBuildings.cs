@@ -20,8 +20,8 @@ namespace Epacenur.Runtime
         public const float FloorTop = 0.035f;
 
         static readonly Color Plaster = new Color(0.87f, 0.81f, 0.67f), Beam = new Color(0.32f, 0.21f, 0.13f),
-            StoneC = new Color(0.63f, 0.61f, 0.57f), BrickC = new Color(0.6f, 0.32f, 0.23f), PlankC = new Color(0.55f, 0.4f, 0.25f),
-            Plinth = new Color(0.47f, 0.46f, 0.43f), Glass = new Color(0.24f, 0.33f, 0.42f), Frame = new Color(0.28f, 0.19f, 0.12f);
+            StoneC = new Color(0.55f, 0.53f, 0.48f), BrickC = new Color(0.56f, 0.32f, 0.24f), PlankC = new Color(0.52f, 0.39f, 0.26f),
+            Plinth = new Color(0.42f, 0.41f, 0.38f), Glass = new Color(0.24f, 0.33f, 0.42f), Frame = new Color(0.28f, 0.19f, 0.12f);
         static readonly Color[] Shutters = { new Color(0.24f, 0.42f, 0.27f), new Color(0.22f, 0.35f, 0.55f), new Color(0.58f, 0.2f, 0.17f), new Color(0.7f, 0.55f, 0.22f) };
         static readonly Color[] StainedGlass = { new Color(0.75f, 0.2f, 0.2f), new Color(0.2f, 0.35f, 0.8f), new Color(0.85f, 0.7f, 0.2f), new Color(0.25f, 0.6f, 0.3f) };
 
@@ -29,6 +29,9 @@ namespace Epacenur.Runtime
             : r == Roofing.Slate ? new Color(0.33f, 0.36f, 0.42f) : new Color(0.44f, 0.3f, 0.2f);
 
         static Color WallColour(Walls w) => w == Walls.Timber ? Plaster : w == Walls.Stone ? StoneC : w == Walls.Brick ? BrickC : PlankC;
+
+        static Finish WallFinish(Walls w) => w == Walls.Timber ? Finish.Plaster : w == Walls.Stone ? Finish.Stone : w == Walls.Brick ? Finish.Brick : Finish.Planks;
+        static Finish RoofFinish(Roofing r) => r == Roofing.Thatch ? Finish.Thatch : r == Roofing.Tiles ? Finish.Tiles : r == Roofing.Slate ? Finish.Slate : Finish.Shingles;
 
         /// One side of a building: tiles `from`..`to` (inclusive) along x (at z = `at`) or along z (at x = `at`),
         /// facing `outward`.
@@ -114,7 +117,7 @@ namespace Epacenur.Runtime
             top.localRotation = Quaternion.Euler(0f, ridgeAlongX ? 0f : 90f, 0f);
             float length = ridgeAlongX ? hi.X - lo.X : hi.Z - lo.Z, span = ridgeAlongX ? hi.Z - lo.Z : hi.X - lo.X;
             float pitch = b.Kind == BuildingKind.Chapel ? 50f : roof == Roofing.Thatch ? 45f : 36f;
-            float ridge = Roof(top, length, span, y0 + height, pitch, roof, WallColour(walls), walls == Walls.Timber);
+            float ridge = Roof(top, length, span, y0 + height, pitch, roof, walls);
             if (b.Kind == BuildingKind.Chapel)
                 BellTower(top, length, y0 + height, ridge);
             else if (b.Kind == BuildingKind.Smithy)
@@ -147,19 +150,8 @@ namespace Epacenur.Runtime
             var colour = stone ? StoneC * 0.92f : new Color(0.56f, 0.41f, 0.26f);
             var floor = new GameObject(b.Kind + " floor").transform;
             floor.SetParent(root, false);
-            Visuals.Prim(PrimitiveType.Cube, floor, new Vector3((x0 + x1) / 2f, y0 + FloorTop - 0.05f, (z0 + z1) / 2f), new Vector3(x1 - x0, 0.1f, z1 - z0), colour);
-            // Board joints across the room (along its longer side), or a grid of flagstone joints.
-            var line = colour * 0.8f;
-            bool alongX = x1 - x0 >= z1 - z0;
-            float y = y0 + FloorTop + 0.004f;
-            float step = stone ? 0.5f : 0.25f;
-            for (float t = (alongX ? z0 : x0) + step; t < (alongX ? z1 : x1) - 0.05f; t += step)
-                Visuals.Prim(PrimitiveType.Cube, floor, alongX ? new Vector3((x0 + x1) / 2f, y, t) : new Vector3(t, y, (z0 + z1) / 2f),
-                    alongX ? new Vector3(x1 - x0, 0.008f, 0.025f) : new Vector3(0.025f, 0.008f, z1 - z0), line);
-            if (stone)
-                for (float t = (alongX ? x0 : z0) + 0.5f; t < (alongX ? x1 : z1) - 0.05f; t += 0.5f)
-                    Visuals.Prim(PrimitiveType.Cube, floor, alongX ? new Vector3(t, y, (z0 + z1) / 2f) : new Vector3((x0 + x1) / 2f, y, t),
-                        alongX ? new Vector3(0.025f, 0.008f, z1 - z0) : new Vector3(x1 - x0, 0.008f, 0.025f), line);
+            Visuals.Prim(PrimitiveType.Cube, floor, new Vector3((x0 + x1) / 2f, y0 + FloorTop - 0.05f, (z0 + z1) / 2f), new Vector3(x1 - x0, 0.1f, z1 - z0),
+                colour, false, stone ? Finish.Stone : Finish.Planks);
         }
 
         // ---- Walls ----
@@ -178,65 +170,36 @@ namespace Epacenur.Runtime
                 float start = from == s.From ? s.Start : from - 0.5f, end = to == s.To ? s.End : to + 0.5f;
                 float mid = (start + end) / 2f, len = end - start;
                 var size = s.AlongX ? new Vector3(len, h, Thick) : new Vector3(Thick, h, len);
-                Visuals.Prim(PrimitiveType.Cube, root, s.Point(mid, y0 + h / 2f), size, colour, true);
+                Visuals.Prim(PrimitiveType.Cube, root, s.Point(mid, y0 + h / 2f), size, colour, true, WallFinish(walls));
                 // The plinth: out to the corner on an x side, between the x sides' plinths on a z side.
                 float grow = s.AlongX ? 0.07f : -0.07f;
                 // (At a doorway it steps 2 cm out past the wall's end, so their faces don't meet.)
                 float ps = from == s.From ? start - grow : start - 0.02f, pe = to == s.To ? end + grow : end + 0.02f;
                 var plinth = s.AlongX ? new Vector3(pe - ps, 0.3f, Thick + 0.14f) : new Vector3(Thick + 0.14f, 0.3f, pe - ps);
-                Visuals.Prim(PrimitiveType.Cube, root, s.Point((ps + pe) / 2f, y0 + 0.15f), plinth, Plinth);
+                Visuals.Prim(PrimitiveType.Cube, root, s.Point((ps + pe) / 2f, y0 + 0.15f), plinth, Plinth, false, Finish.Stone);
             }
             // A band along the top, standing a little proud of the wall's top (so the two never share a face).
             float bs = s.AlongX ? s.Start - 0.04f : s.Start + 0.04f, be = s.AlongX ? s.End + 0.04f : s.End - 0.04f;
             var band = s.AlongX ? new Vector3(be - bs, 0.14f, Thick + 0.08f) : new Vector3(Thick + 0.08f, 0.14f, be - bs);
-            Visuals.Prim(PrimitiveType.Cube, root, s.Point((bs + be) / 2f, y0 + h - 0.05f), band, walls == Walls.Timber ? Beam : walls == Walls.Stone ? StoneC * 0.82f : Frame);
+            Visuals.Prim(PrimitiveType.Cube, root, s.Point((bs + be) / 2f, y0 + h - 0.05f), band, walls == Walls.Timber ? Beam : walls == Walls.Stone ? StoneC * 0.82f : Frame, false, walls == Walls.Stone ? Finish.Rock : Finish.Wood);
         }
 
-        /// What shows on a wall's outside face: a timber frame's beams and braces, a stone wall's courses,
-        /// brick courses, or the boards of a plank wall. Not over the doorway.
+        /// A timber-framed wall's beams and braces, on its outside face. Not over the doorway.
         static void Facing(Transform root, Side s, int door, float y0, float h, Walls walls)
         {
+            if (walls != Walls.Timber)
+                return;
             float face = Thick / 2f + 0.012f;
             for (float t = s.From; t <= s.To + 0.001f; t += 0.5f)
             {
                 bool nearDoor = Mathf.Abs(t - door) < 0.75f;
-                switch (walls)
-                {
-                    case Walls.Timber:
-                        // Posts every tile and a half, a rail half way up, braces in some bays.
-                        if (Mathf.Abs((t - s.From) % 1.5f) < 0.01f && !nearDoor)
-                            Strip(root, s, t, y0 + h / 2f, face, 0.14f, h, Beam);
-                        if (!nearDoor)
-                            Strip(root, s, t + 0.25f, y0 + h * 0.48f, face, 0.52f, 0.1f, Beam);
-                        if (Mathf.Abs((t - s.From) % 3f - 0.5f) < 0.01f && t + 1f <= s.To && Mathf.Abs(t + 0.5f - door) > 1.2f)
-                        {
-                            Tilt(Strip(root, s, t + 0.5f, y0 + h * 0.24f, face, 0.62f, 0.1f, Beam), s, 40f);
-                        }
-                        break;
-                    case Walls.Planks:
-                        if (!nearDoor)
-                            Strip(root, s, t, y0 + h / 2f, face, 0.03f, h - 0.1f, PlankC * 0.75f);
-                        break;
-                }
-            }
-            if (walls == Walls.Stone || walls == Walls.Brick)
-            {
-                float step = walls == Walls.Stone ? 0.42f : 0.2f;
-                var line = walls == Walls.Stone ? StoneC * 0.8f : new Color(0.72f, 0.66f, 0.58f);
-                for (float y = 0.3f + step; y < h - 0.15f; y += step)
-                {
-                    // A course line along the wall, broken at the doorway.
-                    float a = s.From + 0.3f, b = s.To - 0.3f;  // between the corners' quoins
-                    if (door >= s.From && door <= s.To && y < 2.05f)
-                    {
-                        if (door - 0.6f > a)
-                            Strip(root, s, (a + door - 0.6f) / 2f, y0 + y, face, door - 0.6f - a, 0.03f, line);
-                        if (b > door + 0.6f)
-                            Strip(root, s, (door + 0.6f + b) / 2f, y0 + y, face, b - (door + 0.6f), 0.03f, line);
-                    }
-                    else
-                        Strip(root, s, s.Mid, y0 + y, face, b - a, 0.03f, line);
-                }
+                // Posts every tile and a half, a rail half way up, braces in some bays.
+                if (Mathf.Abs((t - s.From) % 1.5f) < 0.01f && !nearDoor)
+                    Strip(root, s, t, y0 + h / 2f, face, 0.14f, h, Beam);
+                if (!nearDoor)
+                    Strip(root, s, t + 0.25f, y0 + h * 0.48f, face, 0.52f, 0.1f, Beam);
+                if (Mathf.Abs((t - s.From) % 3f - 0.5f) < 0.01f && t + 1f <= s.To && Mathf.Abs(t + 0.5f - door) > 1.2f)
+                    Tilt(Strip(root, s, t + 0.5f, y0 + h * 0.24f, face, 0.62f, 0.1f, Beam), s, 40f);
             }
         }
 
@@ -262,11 +225,11 @@ namespace Epacenur.Runtime
                     continue;
                 }
                 var quoin = walls == Walls.Stone ? StoneC * 1.12f : new Color(0.75f, 0.7f, 0.62f);
-                for (int k = 0; k * 0.42f + 0.3f < h - 0.2f; k++)
+                for (int k = 0; k * 0.42f + 0.69f < h - 0.04f; k++)  // (kept under the eaves)
                 {
                     float y = y0 + 0.3f + k * 0.42f + 0.21f;
                     var size = k % 2 == 0 ? new Vector3(Thick + 0.24f, 0.36f, Thick + 0.06f) : new Vector3(Thick + 0.06f, 0.36f, Thick + 0.24f);
-                    Visuals.Prim(PrimitiveType.Cube, root, new Vector3(c.x, y, c.y), size, quoin);
+                    Visuals.Prim(PrimitiveType.Cube, root, new Vector3(c.x, y, c.y), size, quoin, false, Finish.Plaster);
                 }
             }
         }
@@ -287,12 +250,12 @@ namespace Epacenur.Runtime
             var f = FaceAt(root, s, t, y0 + h * 0.56f);
             f.localPosition += s.Outward * 0.03f;  // clear of the beams and courses on the wall behind it
             Visuals.Prim(PrimitiveType.Cube, f, new Vector3(0f, 0f, 0f), new Vector3(0.6f, 0.7f, 0.06f), Frame);
-            Visuals.Prim(PrimitiveType.Cube, f, new Vector3(0f, 0f, 0.03f), new Vector3(0.48f, 0.58f, 0.02f), Glass);
+            Visuals.Prim(PrimitiveType.Cube, f, new Vector3(0f, 0f, 0.03f), new Vector3(0.48f, 0.58f, 0.02f), Glass, false, Finish.Glass);
             Visuals.Prim(PrimitiveType.Cube, f, new Vector3(0f, 0f, 0.045f), new Vector3(0.04f, 0.58f, 0.02f), Frame);
             Visuals.Prim(PrimitiveType.Cube, f, new Vector3(0f, 0.02f, 0.045f), new Vector3(0.48f, 0.04f, 0.02f), Frame);
             Visuals.Prim(PrimitiveType.Cube, f, new Vector3(0f, -0.39f, 0.04f), new Vector3(0.7f, 0.06f, 0.14f), Frame * 1.2f);
-            Visuals.Prim(PrimitiveType.Cube, f, new Vector3(-0.44f, 0f, 0.005f), new Vector3(0.24f, 0.7f, 0.07f), shutter);
-            Visuals.Prim(PrimitiveType.Cube, f, new Vector3(0.44f, 0f, 0.005f), new Vector3(0.24f, 0.7f, 0.07f), shutter);
+            Visuals.Prim(PrimitiveType.Cube, f, new Vector3(-0.44f, 0f, 0.005f), new Vector3(0.24f, 0.7f, 0.07f), shutter, false, Finish.Planks);
+            Visuals.Prim(PrimitiveType.Cube, f, new Vector3(0.44f, 0f, 0.005f), new Vector3(0.24f, 0.7f, 0.07f), shutter, false, Finish.Planks);
             if (!flowers)
                 return;
             Visuals.Prim(PrimitiveType.Cube, f, new Vector3(0f, -0.5f, 0.12f), new Vector3(0.6f, 0.14f, 0.16f), new Color(0.4f, 0.27f, 0.16f));
@@ -307,8 +270,8 @@ namespace Epacenur.Runtime
             var f = FaceAt(root, s, t, y0 + h * 0.5f);
             f.localPosition += s.Outward * 0.03f;
             Visuals.Prim(PrimitiveType.Cube, f, new Vector3(0f, 0f, 0f), new Vector3(0.46f, 1.3f, 0.06f), StoneC * 1.15f);
-            Visuals.Prim(PrimitiveType.Cube, f, new Vector3(0f, -0.05f, 0.03f), new Vector3(0.32f, 1.1f, 0.02f), glass);
-            var point = Visuals.Prim(PrimitiveType.Cube, f, new Vector3(0f, 0.5f, 0.032f), new Vector3(0.226f, 0.226f, 0.02f), glass * 0.85f);
+            Visuals.Prim(PrimitiveType.Cube, f, new Vector3(0f, -0.05f, 0.03f), new Vector3(0.32f, 1.1f, 0.02f), glass, false, Finish.Glass);
+            var point = Visuals.Prim(PrimitiveType.Cube, f, new Vector3(0f, 0.5f, 0.032f), new Vector3(0.226f, 0.226f, 0.02f), glass * 0.85f, false, Finish.Glass);
             point.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
             Visuals.Prim(PrimitiveType.Cube, f, new Vector3(0f, 0.05f, 0.045f), new Vector3(0.03f, 1.0f, 0.02f), Frame);
             Visuals.Prim(PrimitiveType.Cube, f, new Vector3(0f, -0.66f, 0.04f), new Vector3(0.5f, 0.06f, 0.14f), StoneC);
@@ -319,13 +282,14 @@ namespace Epacenur.Runtime
         {
             var f = FaceAt(root, s, t, y0);
             var frame = walls == Walls.Stone ? StoneC * 1.12f : Beam;
-            Visuals.Prim(PrimitiveType.Cube, f, new Vector3(-0.5f, 1.05f, 0.045f), new Vector3(0.14f, 2.1f, 0.1f), frame);
-            Visuals.Prim(PrimitiveType.Cube, f, new Vector3(0.5f, 1.05f, 0.045f), new Vector3(0.14f, 2.1f, 0.1f), frame);
+            var dressed = walls == Walls.Stone ? Finish.Plaster : Finish.Wood;  // stone cut smooth
+            Visuals.Prim(PrimitiveType.Cube, f, new Vector3(-0.5f, 1.05f, 0.045f), new Vector3(0.14f, 2.1f, 0.1f), frame, false, dressed);
+            Visuals.Prim(PrimitiveType.Cube, f, new Vector3(0.5f, 1.05f, 0.045f), new Vector3(0.14f, 2.1f, 0.1f), frame, false, dressed);
             // Above the doorway, the wall closes over it.
-            Visuals.Prim(PrimitiveType.Cube, f, new Vector3(0f, (2.1f + h) / 2f, -Thick / 2f), new Vector3(1.0f, h - 2.1f, Thick), WallColour(walls));
-            Visuals.Prim(PrimitiveType.Cube, f, new Vector3(0f, 2.14f, 0.04f), new Vector3(1.2f, 0.14f, 0.1f), frame);
+            Visuals.Prim(PrimitiveType.Cube, f, new Vector3(0f, (2.1f + h) / 2f, -Thick / 2f), new Vector3(1.0f, h - 2.1f, Thick), WallColour(walls), false, WallFinish(walls));
+            Visuals.Prim(PrimitiveType.Cube, f, new Vector3(0f, 2.14f, 0.04f), new Vector3(1.2f, 0.14f, 0.1f), frame, false, dressed);
             var door = new Color(0.42f, 0.27f, 0.15f);
-            Visuals.Prim(PrimitiveType.Cube, f, new Vector3(0.92f, 1.0f, 0.06f), new Vector3(0.66f, 1.95f, 0.05f), door);
+            Visuals.Prim(PrimitiveType.Cube, f, new Vector3(0.92f, 1.0f, 0.06f), new Vector3(0.66f, 1.95f, 0.05f), door, false, Finish.Planks);
             for (int k = 0; k < 3; k++)  // its boards' battens
                 Visuals.Prim(PrimitiveType.Cube, f, new Vector3(0.92f, 0.35f + k * 0.65f, 0.09f), new Vector3(0.62f, 0.05f, 0.02f), door * 0.7f);
             switch (kind)
@@ -355,7 +319,7 @@ namespace Epacenur.Runtime
             for (int k = 0; k < strips; k++)
             {
                 var c = striped ? (k % 2 == 0 ? new Color(0.78f, 0.2f, 0.18f) : new Color(0.92f, 0.88f, 0.78f)) : new Color(0.5f, 0.36f, 0.22f) * (k % 2 == 0 ? 1f : 0.9f);
-                var piece = Visuals.Prim(PrimitiveType.Cube, f, new Vector3(-0.9f + 1.8f * (k + 0.5f) / strips, h - 0.38f, 0.42f), new Vector3(1.8f / strips + 0.005f, 0.04f, 0.9f), c);
+                var piece = Visuals.Prim(PrimitiveType.Cube, f, new Vector3(-0.9f + 1.8f * (k + 0.5f) / strips, h - 0.38f, 0.42f), new Vector3(1.8f / strips + 0.005f, 0.04f, 0.9f), c, false, striped ? Finish.Cloth : Finish.Wood);
                 piece.transform.localRotation = Quaternion.Euler(-22f, 0f, 0f);
             }
             foreach (float x in new[] { -0.88f, 0.88f })
@@ -368,8 +332,8 @@ namespace Epacenur.Runtime
         // ---- Roofs ----
 
         /// A pitched roof along local x (its centre at the parent's origin): two slopes overhanging the walls, a
-        /// ridge, rows of thatch, tiles, slates or shingles, and the gables filled at each end. Returns the ridge's height.
-        static float Roof(Transform top, float length, float span, float eaves, float pitch, Roofing roofing, Color gable, bool timberGable)
+        /// ridge, boards along its ends, and the gables under them. Returns the ridge's height.
+        static float Roof(Transform top, float length, float span, float eaves, float pitch, Roofing roofing, Walls walls)
         {
             float tan = Mathf.Tan(pitch * Mathf.Deg2Rad), cos = Mathf.Cos(pitch * Mathf.Deg2Rad);
             float halfIn = span / 2f + Thick / 2f, overhang = 0.4f, endOver = 0.3f;
@@ -380,37 +344,87 @@ namespace Epacenur.Runtime
             for (int side = -1; side <= 1; side += 2)
             {
                 float u = run / 2f;
-                var slab = Visuals.Prim(PrimitiveType.Cube, top, new Vector3(0f, ridge - u * tan + thick / 2f / cos, side * u), new Vector3(along, thick, slope), colour);
-                slab.transform.localRotation = Quaternion.Euler(side * pitch, 0f, 0f);
-                // Rows: lines running along the roof, down its slope.
-                int rows = roofing == Roofing.Thatch ? 3 : 6;
-                var row = roofing == Roofing.Thatch ? colour * 0.86f : colour * 0.78f;
-                for (int k = 1; k <= rows; k++)
-                {
-                    float uk = run * k / (rows + 1f);
-                    var line = Visuals.Prim(PrimitiveType.Cube, top, new Vector3(0f, ridge - uk * tan + (thick + 0.012f) / cos, side * uk),
-                        new Vector3(along + 0.01f, 0.02f, roofing == Roofing.Thatch ? 0.12f : 0.05f), row);
-                    line.transform.localRotation = Quaternion.Euler(side * pitch, 0f, 0f);
-                }
+                // (Each is turned so its own +z runs down the slope: the rows of tiles overlap that way.)
+                var turn = Quaternion.Euler(pitch, side > 0 ? 0f : 180f, 0f);
+                var slab = Visuals.Prim(PrimitiveType.Cube, top, new Vector3(0f, ridge - u * tan + thick / 2f / cos, side * u), new Vector3(along, thick, slope),
+                    colour, false, RoofFinish(roofing));
+                slab.transform.localRotation = turn;
+                // Boards along the ends, under the roof's edge.
+                foreach (float end in new[] { -1f, 1f })
+                    Visuals.Prim(PrimitiveType.Cube, top, new Vector3(end * (along / 2f - 0.04f), ridge - u * tan - 0.07f / cos, side * u), new Vector3(0.06f, 0.16f, slope - 0.04f), Beam)
+                        .transform.localRotation = turn;
             }
-            Visuals.Prim(PrimitiveType.Cube, top, new Vector3(0f, ridge + thick * 0.9f, 0f), new Vector3(along + 0.04f, 0.16f, 0.3f), colour * 0.72f);
-            // The gables: a diamond in the end wall's plane, its top half above the eaves (the bottom is in the wall).
+            if (roofing == Roofing.Thatch)
+                Visuals.Prim(PrimitiveType.Cube, top, new Vector3(0f, ridge + thick * 1.1f, 0f), new Vector3(along + 0.04f, 0.2f, 0.5f), colour * 0.85f, false, Finish.Thatch);
+            else
+                Visuals.Prim(PrimitiveType.Cylinder, top, new Vector3(0f, ridge + thick * 0.9f, 0f), new Vector3(0.24f, along / 2f + 0.03f, 0.24f), colour * 0.8f, false, roofing == Roofing.Shingles ? Finish.Wood : Finish.Rock)
+                    .transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            var gable = Gable(halfIn, ridge - eaves - 0.04f, Thick - 0.02f, WallFinish(walls), WallColour(walls));
             for (int end = -1; end <= 1; end += 2)
             {
-                var g = new GameObject("Gable").transform;
-                g.SetParent(top, false);
-                g.localPosition = new Vector3(end * length / 2f, eaves + 0.04f, 0f);
-                g.localScale = new Vector3(Thick - 0.02f, (ridge - eaves - 0.04f) / 0.7071f, halfIn / 0.7071f);
-                var diamond = Visuals.Prim(PrimitiveType.Cube, g, Vector3.zero, Vector3.one, gable);
-                diamond.transform.localRotation = Quaternion.Euler(45f, 0f, 0f);
+                Piece("Gable", top, gable, WallFinish(walls), WallColour(walls), end < 0).localPosition = new Vector3(end * length / 2f, eaves + 0.04f, 0f);
                 // A little round vent near the top, and on a timber gable, a king post.
                 float vy = eaves + 0.04f + (ridge - eaves) * 0.45f;
                 Visuals.Prim(PrimitiveType.Cylinder, top, new Vector3(end * (length / 2f + Thick / 2f), vy, 0f), new Vector3(0.34f, 0.02f, 0.34f), Frame)
                     .transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-                if (timberGable)
+                if (walls == Walls.Timber)
                     Visuals.Prim(PrimitiveType.Cube, top, new Vector3(end * (length / 2f + Thick / 2f + 0.01f), (eaves + ridge) / 2f, 0f), new Vector3(0.03f, ridge - eaves, 0.12f), Beam);
             }
             return ridge;
+        }
+
+        /// A gable: a triangle of wall in the y-z plane, `half` its width along the eaves, its foot at y = 0.
+        static Mesh Gable(float half, float high, float thick, Finish finish, Color c)
+        {
+            var m = new Shapes.Maker();
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = side * thick / 2f;
+                var n = Vector3.right * side;
+                int a = m.Add(new Vector3(x, 0f, -half), n, new Vector2(-half, 0f)), b = m.Add(new Vector3(x, 0f, half), n, new Vector2(half, 0f));
+                int t = m.Add(new Vector3(x, high, 0f), n, new Vector2(0f, high));
+                m.T.Add(a); m.T.Add(side > 0 ? t : b); m.T.Add(side > 0 ? b : t);
+            }
+            return Coloured("Gable", m, c);
+        }
+
+        /// A four-sided spire standing on y = 0, `wide` across its foot.
+        static Mesh Spire(float wide, float high, Color c)
+        {
+            var m = new Shapes.Maker();
+            for (int k = 0; k < 4; k++)
+            {
+                var turn = Quaternion.Euler(0f, k * 90f, 0f);
+                var n = turn * new Vector3(0f, wide / 2f, high).normalized;
+                float h = wide / 2f, up = Mathf.Sqrt(high * high + h * h);
+                // (Its rows of slates overlap the way the texture's v runs: down.)
+                int a = m.Add(turn * new Vector3(-h, 0f, h), n, new Vector2(-h, up)), b = m.Add(turn * new Vector3(h, 0f, h), n, new Vector2(h, up));
+                int t = m.Add(new Vector3(0f, high, 0f), n, new Vector2(0f, 0f));
+                m.T.Add(a); m.T.Add(b); m.T.Add(t);
+            }
+            return Coloured("Spire", m, c);
+        }
+
+        static Mesh Coloured(string name, Shapes.Maker m, Color c)
+        {
+            var colours = new Color[m.V.Count];
+            for (int i = 0; i < colours.Length; i++)
+                colours[i] = Visuals.Working(c);
+            var mesh = new Mesh { name = name, vertices = m.V.ToArray(), normals = m.N.ToArray(), uv = m.U.ToArray(), colors = colours, triangles = m.T.ToArray() };
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        /// A mesh of the building's own, in the world. `owns`: it goes when this does.
+        static Transform Piece(string name, Transform parent, Mesh mesh, Finish finish, Color c, bool owns = true)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterial = Finishes.ForModels(finish, 0f) ?? Visuals.Mat(c);
+            if (owns)
+                go.AddComponent<OwnedMesh>().Mesh = mesh;
+            return go.transform;
         }
 
         // ---- A farm's field ----
@@ -470,28 +484,25 @@ namespace Epacenur.Runtime
         static void Chimney(Transform top, float x, float z, float floor, float to, float width, bool forge)
         {
             float h = to - floor;
-            Visuals.Prim(PrimitiveType.Cube, top, new Vector3(x, floor + h / 2f, z), new Vector3(width, h, width), StoneC * 0.92f);
+            Visuals.Prim(PrimitiveType.Cube, top, new Vector3(x, floor + h / 2f, z), new Vector3(width, h, width), StoneC * 0.92f, false, Finish.Stone);
             Visuals.Prim(PrimitiveType.Cube, top, new Vector3(x, to + 0.05f, z), new Vector3(width + 0.12f, 0.1f, width + 0.12f), StoneC * 0.75f);
             Visuals.Prim(PrimitiveType.Cube, top, new Vector3(x, to + 0.11f, z), new Vector3(width - 0.2f, 0.04f, width - 0.2f),
                 forge ? new Color(1f, 0.55f, 0.15f) : new Color(0.12f, 0.1f, 0.09f));
+            Airborne.Smoke(top, new Vector3(x, to + 0.15f, z), forge ? 1.5f : 1f);
         }
 
-        /// A chapel's bell tower at one end: a stone shaft above the roof, an open belfry with a bell, a tiered spire.
+        /// A chapel's bell tower at one end: a stone shaft above the roof, an open belfry with a bell, a slate spire.
         static void BellTower(Transform top, float length, float eaves, float ridge)
         {
             float x = length / 2f - 0.7f, w = 1.3f, belfry = ridge + 0.3f;
-            Visuals.Prim(PrimitiveType.Cube, top, new Vector3(x, (eaves + belfry) / 2f, 0f), new Vector3(w, belfry - eaves, w), StoneC);
+            Visuals.Prim(PrimitiveType.Cube, top, new Vector3(x, (eaves + belfry) / 2f, 0f), new Vector3(w, belfry - eaves, w), StoneC, false, Finish.Stone);
             // The belfry: four corner piers round an opening, the bell inside.
             foreach (float dx in new[] { -0.5f, 0.5f })
                 foreach (float dz in new[] { -0.5f, 0.5f })
                     Visuals.Prim(PrimitiveType.Cube, top, new Vector3(x + dx, belfry + 0.5f, dz), new Vector3(0.3f, 1f, 0.3f), StoneC * 1.08f);
             Visuals.Prim(PrimitiveType.Cube, top, new Vector3(x, belfry + 1.05f, 0f), new Vector3(w + 0.1f, 0.12f, w + 0.1f), StoneC * 0.9f);
             Visuals.Prim(PrimitiveType.Sphere, top, new Vector3(x, belfry + 0.5f, 0f), new Vector3(0.42f, 0.5f, 0.42f), new Color(0.75f, 0.58f, 0.25f));
-            for (int k = 0; k < 5; k++)
-            {
-                float s = w * (1f - k * 0.19f);
-                Visuals.Prim(PrimitiveType.Cube, top, new Vector3(x, belfry + 1.2f + k * 0.32f, 0f), new Vector3(s, 0.34f, s), RoofColour(Roofing.Slate) * (1f - k * 0.03f));
-            }
+            Piece("Spire", top, Spire(w + 0.3f, 1.9f, RoofColour(Roofing.Slate)), Finish.Slate, RoofColour(Roofing.Slate)).localPosition = new Vector3(x, belfry + 1.1f, 0f);
             Visuals.Prim(PrimitiveType.Sphere, top, new Vector3(x, belfry + 2.95f, 0f), Vector3.one * 0.22f, new Color(0.85f, 0.7f, 0.3f));
         }
     }

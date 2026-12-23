@@ -6,7 +6,7 @@ and ponds round it, and beyond, the wilderness, more dangerous the further you g
 Skills so far: **Woodcutting**, **Mining**, **Smithing**, **Firemaking**, **Fishing**, **Cooking**, **Prayer**, and melee combat
 (Attack, Strength, Defence and Hitpoints) against goblins that fight back.
 
-There are no art assets: everything is built from Unity's primitive shapes when you press Play,
+There are no art assets: every shape, texture and shader effect is made by script when you press Play,
 so there are no scenes or prefabs to wire up.
 
 ## Opening the project
@@ -90,8 +90,16 @@ outlines), ponds, forests, highlands (tan).*
 *Further out: towns and cities in their safe rings (green), the wilderness between them, deepest (dark red) where towns are far apart.*
 
 - **It never ends.** The world is worked out from a seed (`World.Seed`) one tile at a time, so the same place always comes out the same.
-  Only the area round you exists: it's built in 16 × 16 tile **chunks** as you walk (9 chunks each way: you can see about
-  140 tiles before the fog) and taken down behind you, out of sight. Felled trees and lit fires don't survive being unloaded.
+  Only the area round you exists: it's built in 16 × 16 tile **chunks** as you walk (9 chunks each way, about 140 tiles)
+  and taken down behind you. Felled trees and lit fires don't survive being unloaded.
+- **You can see for miles**: past the chunks, a simpler **far land** goes on out to 720 tiles (`Runtime/World/FarLand.cs`):
+  the real hills, rivers, woods and walled towns, coarser, worked out on background threads. Haze hides its edge.
+- **Light and air**: a sky with a sun, moon, stars and drifting clouds (whose shadows cross the land), haze that thickens with
+  distance, and light that turns warm at dawn and dusk. Every material shares this lighting (`Resources/Epacenur/EpacenurWorld.cginc`).
+  The camera adds soft shade in corners, a glow round bright things and film-like colours (`Runtime/Visuals/PostFx.cs`; skipped
+  in the Gamma colour space). Chimneys and fires smoke, and pollen drifts in the sun (`Runtime/Visuals/Airborne.cs`).
+- **Surfaces**: a model part's `Finish` (`Core/Content/Visual.cs`) says what it's made of: wood, bark, stone, brick, thatch,
+  slate, cloth, metal and so on. `Runtime/Visuals/Finishes.cs` gives each its look, with textures drawn by `Textures.cs`.
 - **Day and night**: a day lasts 24 minutes of play (an in-game hour a minute). The sun rises in the east and sets in the west,
   the sky and fog turn orange at dawn and dusk and dark blue at night, when a dim blue moon lights the world. The day and time
   show under the minimap, and each world remembers its time of day.
@@ -103,7 +111,7 @@ outlines), ponds, forests, highlands (tan).*
   mornings are misty in the valleys, and fog lies in **banks** that drift across the land on the wind. Rain and snow fall
   round you (not indoors), and the rain patters (quieter indoors). The dev tools set the weather.
 - **Wind**: it blows one way, wandering slowly, and gusts; stronger in storms and up in the highlands, weaker in woodland. The
-  **grass, flowers and bushes bend and flutter** in it, and **trees' crowns sway** (`Assets/Resources/Epacenur/Sway.shader`).
+  **grass, flowers and bushes bend and flutter** in it, and **trees' crowns sway** (`Grass.shader` and `Leaves.shader` in `Assets/Resources/Epacenur`).
 - **Rivers flow**: ripples drift along each river the way it runs, fastest in its middle, while ponds lie almost still
   (`Water.shader`, with each river's flow from `Overworld.RiverFlow`).
 - **Ponds and rivers**: their beds are dug under the water tiles, blurred so the bed's edge curves smoothly across the
@@ -564,7 +572,7 @@ Build anywhere in the overworld outside towns, at any angle, on flat ground or a
 
 - **Caves** open in the mountains (about half the mountainous regions have one; on the world map in lilac), and one is always
   just **south of Epacenur** ("Epacenur caves"). **Enter** a cave mouth to climb down into its **dungeon**: 16 rooms joined by
-  winding corridors, the same every time. It's dark down there: torches on the walls and a little light of your own.
+  winding corridors, the same every time. It's dark down there, between walls of rough rock: torches on them and a little light of your own.
   The **ladder** you arrive by takes you back up; under the minimap you see the cave's name and its wilderness level.
 - Dungeons are where the **slayer monsters** live: **crawling hands** (Slayer 5), **cave bugs** (7), **cave crawlers** (10),
   **banshees** (15, they scream magic at you), **rockslugs** (20), **pyrefiends** (30, fire from range) and **basilisks** (40), with

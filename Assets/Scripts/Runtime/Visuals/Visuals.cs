@@ -1,25 +1,25 @@
 using System.Collections.Generic;
+using Epacenur.Core;
 using UnityEngine;
 
 namespace Epacenur.Runtime
 {
-    /// There are no art assets: everything is built from Unity's primitive shapes and flat colours.
+    /// There are no art assets: everything is built from simple shapes and colours, wearing textures made in code
+    /// (Textures) by what it's made of (Finishes), and lit by the game's own shaders (Resources/Epacenur).
     public static class Visuals
     {
         static Material baseMaterial;
         static readonly Dictionary<Color, Material> cache = new Dictionary<Color, Material>();
-        static readonly Dictionary<string, Material> swayCache = new Dictionary<string, Material>();
+        static readonly Dictionary<Color, Material> waters = new Dictionary<Color, Material>();
         static readonly Dictionary<string, Shader> shaders = new Dictionary<string, Shader>();
-        static Texture2D waterTex;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
             baseMaterial = null;
             cache.Clear();
-            swayCache.Clear();
+            waters.Clear();
             shaders.Clear();
-            waterTex = null;
         }
 
         /// One of the game's own shaders (Assets/Resources/Epacenur), or null if it can't be used here (then
@@ -28,42 +28,23 @@ namespace Epacenur.Runtime
         {
             if (shaders.TryGetValue(name, out var s))
                 return s;
+            if (shaders.Count == 0)
+                Shader.SetGlobalTexture("_EpNoise", Textures.Get(Textures.Kind.Noise));  // they all use it
             s = Resources.Load<Shader>("Epacenur/" + name);
             if (s != null && !s.isSupported)
                 s = null;
             return shaders[name] = s;
         }
 
-        /// A material for plants that sway in the wind (shared by everything of that colour and sway). `rooted`:
-        /// the mesh's uv.y says how free each vertex is (grass); otherwise it all moves alike (a tree's crown).
-        public static Material SwayMat(Color c, float sway, bool rooted)
-        {
-            string key = c.r + "," + c.g + "," + c.b + "," + c.a + "/" + sway + rooted;
-            if (swayCache.TryGetValue(key, out var m) && m != null)
-                return m;
-            var shader = OwnShader("Sway");
-            if (shader == null)
-                return swayCache[key] = Mat(c);
-            m = new Material(shader) { color = c, enableInstancing = true };
-            m.SetFloat("_Glossiness", 0.08f);
-            m.SetFloat("_Sway", sway);
-            m.SetFloat("_Rooted", rooted ? 1f : 0f);
-            return swayCache[key] = m;
-        }
-
-        /// Water whose ripples drift the way its rivers run (shared by all water of that colour).
+        /// Water whose waves drift the way its rivers run (shared by all water of that colour).
         public static Material WaterMat(Color c)
         {
-            string key = "water" + c.r + "," + c.g + "," + c.b;
-            if (swayCache.TryGetValue(key, out var m) && m != null)
+            if (waters.TryGetValue(c, out var m) && m != null)
                 return m;
             var shader = OwnShader("Water");
-            if (shader == null)
-                return swayCache[key] = Mat(c);
-            m = swayCache[key] = new Material(shader) { color = c };
-            if (waterTex == null)
-                waterTex = GroundTexture(15, 0.5f, 0.3f, 260, 0.45f, 1.5f, 2, 6);
-            m.mainTexture = waterTex;
+            m = waters[c] = shader == null ? Mat(c) : new Material(shader) { color = c };
+            if (shader != null)
+                m.mainTexture = Textures.Get(Textures.Kind.Ripples);
             return m;
         }
 
@@ -74,9 +55,15 @@ namespace Epacenur.Runtime
             return shader == null ? null : new Material(shader) { color = c };
         }
 
-        /// A matte material of one colour (shared by everything of that colour).
-        public static Material Mat(Color c)
+        /// A colour as shaders work in it: material colours are converted for you, but vertex colours and globals aren't.
+        public static Color Working(Color c) => QualitySettings.activeColorSpace == ColorSpace.Linear ? c.linear : c;
+
+        /// A material of one colour (shared by everything of that colour and finish).
+        public static Material Mat(Color c, Finish finish = Finish.Plain)
         {
+            var own = Finishes.ForColour(c, finish == Finish.Guess ? Finishes.Guess(c, true) : finish);
+            if (own != null)
+                return own;
             if (cache.TryGetValue(c, out var m) && m != null)
                 return m;
             // Instanced: the many identical trees, walls and so on draw in a few batches.
@@ -122,7 +109,8 @@ namespace Epacenur.Runtime
         }
 
         /// A primitive shape without a collider (unless asked for), parented and coloured.
-        public static GameObject Prim(PrimitiveType type, Transform parent, Vector3 localPos, Vector3 scale, Color c, bool keepCollider = false)
+        /// What it's made of is guessed from its colour if you don't say.
+        public static GameObject Prim(PrimitiveType type, Transform parent, Vector3 localPos, Vector3 scale, Color c, bool keepCollider = false, Finish finish = Finish.Guess)
         {
             var go = GameObject.CreatePrimitive(type);
             if (!keepCollider)
@@ -130,7 +118,9 @@ namespace Epacenur.Runtime
             go.transform.SetParent(parent, false);
             go.transform.localPosition = localPos;
             go.transform.localScale = scale;
-            go.GetComponent<Renderer>().sharedMaterial = Mat(c);
+            if (finish == Finish.Guess)
+                finish = Finishes.Guess(c, type == PrimitiveType.Cube || type == PrimitiveType.Cylinder);
+            go.GetComponent<Renderer>().sharedMaterial = Mat(c, finish);
             return go;
         }
 

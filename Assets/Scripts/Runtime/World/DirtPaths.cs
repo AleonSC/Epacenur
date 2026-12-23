@@ -5,8 +5,8 @@ namespace Epacenur.Runtime
 {
     /// Dirt roads, town squares and the trampled ground of camps and cave mouths (and sand round and under ponds
     /// and rivers, wet near the water, dry further off, showing through the shallows), drawn as a skin over the
-    /// ground with a texture painted for each chunk: mottled brown earth with pebbles, its edge ragged and
-    /// breaking up into specks where it thins. Away from the dirt the skin is cut out (see-through), so the
+    /// ground with a texture painted for each chunk: mottled brown earth, and in its alpha how much of it there is. The
+    /// Dirt shader puts grit and stones on it and frays its edges. Away from the dirt the skin is see-through, so the
     /// ground itself shows there and the two can never differ; its normals are worked out as the ground's are, so it's lit the same.
     /// The texture is painted a few rows at a time over the next frames (DirtPainter), so streaming chunks
     /// in doesn't stutter; the skin shows once it's done.
@@ -15,12 +15,11 @@ namespace Epacenur.Runtime
         /// Set while the world is loading in at once (World.Enter): skins are painted straight away, not over frames.
         public static bool PaintNow;
 
-        internal const int Px = 32;         // texture pixels per tile (as the ground's textures have)
+        internal const int Px = 16;         // texture pixels per tile (its fine grain is the shader's)
         internal const int Reach = 2;       // tiles round the dirt the skin covers (the fade is well inside this)
         const float Lift = 0.012f; // above the ground
 
         internal static readonly Color DirtDark = new Color(0.42f, 0.32f, 0.21f), DirtLight = new Color(0.6f, 0.49f, 0.34f),
-            Pebble = new Color(0.6f, 0.57f, 0.51f), PebbleDark = new Color(0.36f, 0.32f, 0.27f),
             SandDry = new Color(0.78f, 0.7f, 0.5f), SandPale = new Color(0.86f, 0.79f, 0.6f), SandWet = new Color(0.52f, 0.45f, 0.32f);
 
         /// Kinds of ground the skin paints (0: none).
@@ -99,7 +98,7 @@ namespace Epacenur.Runtime
             mesh.SetTriangles(tris, 0);
             mesh.RecalculateBounds();
 
-            var mat = Visuals.Cutout(Visuals.NewMat(Color.white));
+            var mat = Material();
             var go = new GameObject("Dirt");
             go.layer = World.FarLayer;
             go.transform.SetParent(root, false);
@@ -111,7 +110,7 @@ namespace Epacenur.Runtime
             owned.Mesh = mesh;
             owned.Material = mat;
             var painter = go.AddComponent<DirtPainter>();
-            painter.Begin(dirt, Shore(ow, x0, z0, size), ground, Texels(Core.Ground.Earth), covered, x0, z0, size, renderer, owned);
+            painter.Begin(dirt, Shore(ow, x0, z0, size), covered, x0, z0, size, renderer, owned);
             if (PaintNow)
                 painter.FinishNow();
         }
@@ -166,30 +165,17 @@ namespace Epacenur.Runtime
             return z * ShoreBlur;
         }
 
-        /// The texels of the texture the ground wears for this kind of ground (made by script, so readable).
-        static Color32[] Texels(Core.Ground ground)
+        /// A skin's own material (each has its own texture): the Dirt shader, or a plain one with a hard edge without it.
+        static Material Material()
         {
-            int k = (int)ground;
-            if (texels[k] == null)
-            {
-                var tex = ground == Core.Ground.Grass ? Visuals.GrassTexture() : ground == Core.Ground.Earth ? Visuals.EarthTexture()
-                    : ground == Core.Ground.Rock ? Visuals.RockTexture() : Visuals.SnowTexture();
-                texels[k] = tex.GetPixels32();
-            }
-            return texels[k];
+            var shader = Visuals.OwnShader("Dirt");
+            if (shader == null)
+                return Visuals.Cutout(Visuals.NewMat(Color.white));
+            var m = new Material(shader);
+            m.SetTexture("_EarthTex", Textures.Get(Textures.Kind.Earth));
+            m.SetTexture("_GravelTex", Textures.Get(Textures.Kind.Gravel));
+            return m;
         }
-
-        static readonly Color32[][] texels = new Color32[4][];
-
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics()
-        {
-            for (int k = 0; k < texels.Length; k++)
-                texels[k] = null;
-        }
-
-        /// The ground textures' size in texels (each repeats every Visuals.TextureTiles tiles).
-        internal const int TexSize = 128;
 
         internal static float Smooth(float a, float b, float x)
         {
@@ -230,19 +216,17 @@ namespace Epacenur.Runtime
 
         byte[,] dirt;
         float[,] shore;
-        Color32[] earth;
         bool[,] covered;
         int x0, z0, size, w, row;
         Color32[] px;
         MeshRenderer target;
         OwnedMesh owned;
 
-        public void Begin(byte[,] dirt, float[,] shore, GroundBlend ground, Color32[] earth, bool[,] covered, int x0, int z0, int size,
+        public void Begin(byte[,] dirt, float[,] shore, bool[,] covered, int x0, int z0, int size,
             MeshRenderer target, OwnedMesh owned)
         {
             this.dirt = dirt;
             this.shore = shore;
-            this.earth = earth;
             this.covered = covered;
             this.x0 = x0;
             this.z0 = z0;
@@ -303,9 +287,9 @@ namespace Epacenur.Runtime
         }
 
         // The smooth parts (how far into the grass, and the earth's light and dark patches) are worked out on a
-        // grid of nodes every Step pixels and blended between, row by row as the painting reaches them; only the
-        // fine grain is worked out for every pixel.
-        const int Step = 4;
+        // grid of nodes every Step pixels and blended between, row by row as the painting reaches them; the
+        // colours are worked out for every pixel.
+        const int Step = 2;
         float[] edge, mottle;   // per node: the edge value (distance into the grass, with the wander), the patches
         byte[] nodeKind;        // per node: the kind of dirt nearest
         int nodes, nodeRows;    // nodes along a row; how many rows are done
@@ -377,12 +361,11 @@ namespace Epacenur.Runtime
 
         void PaintRow(int py)
         {
-            const int Px = DirtPaths.Px, T = DirtPaths.TexSize;
+            const int Px = DirtPaths.Px;
             int r0 = py / Step;
             while (nodeRows <= r0 + 1)
                 NodeRow(nodeRows++);
             float fz = (py % Step) / (float)Step;
-            int ty = py % T;  // the ground's texture repeats every T texels, lined up with the chunk (16 tiles is 4 repeats)
             for (int pxx = 0; pxx < w; pxx++)
             {
                 int i = pxx / Px, j = py / Px;
@@ -390,7 +373,6 @@ namespace Epacenur.Runtime
                     continue;  // never drawn
 
                 // Away from the dirt the skin is see-through: the ground itself shows (so the two never differ).
-                int texel = ty * T + pxx % T;
                 var c = new Color(0f, 0f, 0f, 0f);
 
                 int q0 = pxx / Step, k = r0 * nodes + q0;
@@ -401,12 +383,7 @@ namespace Epacenur.Runtime
                 float amount = 1f - DirtPaths.Smooth(-0.15f, 0.95f, e);
                 if (amount > 0f)
                 {
-                    // Where this pixel is on the map (tile centres are whole numbers; a tile runs from -0.5 to +0.5).
-                    int wx = (x0 * Px + pxx), wz = (z0 * Px + py);
-                    // Frayed finely right at the edge.
-                    float grain = DirtPaths.Hash(wx >> 1, wz >> 1) - 0.5f;
-                    amount = Mathf.Clamp01(amount + grain * 1.4f * amount * (1f - amount) * 4f);
-                    // The earth: light and dark patches, a few pebbles, darker where it's thin (trodden into the grass).
+                    // The earth: light and dark patches, darker where it's thin (trodden into the grass).
                     float m = Mathf.Lerp(Mathf.Lerp(mottle[k], mottle[k + 1], fx), Mathf.Lerp(mottle[k + nodes], mottle[k + nodes + 1], fx), fz);
                     Color soil;
                     byte kind = nodeKind[k];
@@ -415,24 +392,15 @@ namespace Epacenur.Runtime
                         // Sand: pale and dry away from the water, darker and wet by it and under it.
                         soil = Color.Lerp(DirtPaths.SandDry, DirtPaths.SandPale, Mathf.Clamp01(m * 1.6f - 0.3f));
                         soil = Color.Lerp(soil, DirtPaths.SandWet, 1f - DirtPaths.Smooth(-0.45f, -0.05f, e));
-                        soil *= 0.93f + earth[texel].r / 255f * 0.12f;  // a finer grain than earth's
                     }
                     else
                     {
                         soil = Color.Lerp(DirtPaths.DirtDark, DirtPaths.DirtLight, Mathf.Clamp01(m * 1.4f - 0.2f));
-                        soil *= earth[texel].r / 255f * 1.15f;  // the grain of the ground's earth texture
                         if (kind == DirtPaths.Camp)
                             soil *= 0.88f;  // trampled camp ground: a little darker
-                        float pebble = DirtPaths.Hash((wx / 3) + 911, (wz / 3) - 377);
-                        if (pebble > 0.975f && amount > 0.7f)
-                            soil = pebble > 0.99f ? DirtPaths.Pebble : DirtPaths.PebbleDark;
                     }
-                    soil = Color.Lerp(soil * 0.85f, soil, DirtPaths.Smooth(0.3f, 0.85f, amount));
-                    // Where it's thin, it breaks up into specks over the grass (each pixel is dirt or not: the skin is cut
-                    // out, not blended, so it takes shadows like the ground).
-                    float threshold = 0.2f + 0.6f * DirtPaths.Hash(wx + 5113, wz - 2711);
-                    if (amount > threshold)
-                        c = new Color(soil.r, soil.g, soil.b, 1f);
+                    soil = Color.Lerp(soil * 0.8f, soil, DirtPaths.Smooth(0.3f, 0.85f, amount));
+                    c = new Color(soil.r, soil.g, soil.b, amount);
                 }
                 px[py * w + pxx] = c;
             }

@@ -8,7 +8,7 @@ namespace Epacenur.Runtime
     /// Each is made of models (Core: Model), and a town's walls are merged into one mesh.
     public static class Landmarks
     {
-        static readonly Rgb Stone = new Rgb(0.6f, 0.58f, 0.54f), Plinth = new Rgb(0.45f, 0.43f, 0.4f), Slate = new Rgb(0.32f, 0.33f, 0.38f);
+        static readonly Rgb Stone = new Rgb(0.52f, 0.5f, 0.45f), Plinth = new Rgb(0.4f, 0.38f, 0.35f), Slate = new Rgb(0.32f, 0.33f, 0.38f);
         static readonly Rgb Wood = new Rgb(0.45f, 0.31f, 0.18f), DarkWood = new Rgb(0.32f, 0.22f, 0.13f), Banner = new Rgb(0.6f, 0.12f, 0.12f);
         static readonly Rgb Moss = new Rgb(0.3f, 0.42f, 0.2f), Pale = new Rgb(0.78f, 0.76f, 0.7f), WellWater = new Rgb(0.12f, 0.22f, 0.36f);
 
@@ -17,28 +17,26 @@ namespace Epacenur.Runtime
         // A stretch of stone wall along x (one tile), sunk into the ground so it meets it on a slope, with a
         // merlon on top.
         static readonly Model StoneWall = new Model()
-            .Cube(0f, 1.1f, 0f, 1.04f, 3f, 0.8f, Stone)
+            .Cube(0f, 1.1f, 0f, 1.04f, 3f, 0.8f, Stone).Of(Finish.Stone)
             .Cube(0f, 0.05f, 0f, 1.06f, 0.3f, 0.92f, Plinth)
             .Cube(-0.24f, 2.82f, 0f, 0.48f, 0.44f, 0.86f, Stone * 0.95f);
 
         static readonly Model StoneTower = new Model()
-            .Cylinder(0f, 1.6f, 0f, 1.7f, 2f, 1.7f, Stone)
+            .Cylinder(0f, 1.6f, 0f, 1.7f, 2f, 1.7f, Stone).Of(Finish.Stone)
             .Cylinder(0f, 3.72f, 0f, 1.9f, 0.14f, 1.9f, Stone * 0.92f)
-            .Cylinder(0f, 4.15f, 0f, 1.55f, 0.3f, 1.55f, Slate)
-            .Cylinder(0f, 4.65f, 0f, 1.05f, 0.25f, 1.05f, Slate * 0.9f)
-            .Cylinder(0f, 5.05f, 0f, 0.5f, 0.2f, 0.5f, Slate * 0.85f)
+            .Cone(0f, 4.76f, 0f, 2.1f, 1.8f, 2.1f, Slate).Of(Finish.Slate)
             .Cylinder(0f, 5.8f, 0f, 0.04f, 0.6f, 0.04f, DarkWood)
-            .Cube(0.28f, 6.1f, 0f, 0.5f, 0.3f, 0.02f, Banner);
+            .Cube(0.28f, 6.1f, 0f, 0.5f, 0.3f, 0.02f, Banner).Of(Finish.Cloth);
 
         // Beside a gate: a taller pillar, and over the gate itself a lintel with a banner hanging from it.
         static readonly Model StonePillar = new Model()
-            .Cube(0f, 1.7f, 0f, 1.2f, 4.2f, 1.1f, Stone * 0.97f)
+            .Cube(0f, 1.7f, 0f, 1.2f, 4.2f, 1.1f, Stone * 0.97f).Of(Finish.Stone)
             .Cube(0f, 3.92f, 0f, 1.3f, 0.24f, 1.2f, Plinth);
 
         static readonly Model StoneLintel = new Model()
-            .Cube(0f, 3.35f, 0f, 1.08f, 0.9f, 0.9f, Stone * 0.97f)
-            .Cube(0f, 2.72f, 0.47f, 0.5f, 0.6f, 0.03f, Banner)
-            .Cube(0f, 2.72f, -0.47f, 0.5f, 0.6f, 0.03f, Banner);
+            .Cube(0f, 3.35f, 0f, 1.08f, 0.9f, 0.9f, Stone * 0.97f).Of(Finish.Stone)
+            .Cube(0f, 2.72f, 0.47f, 0.5f, 0.6f, 0.03f, Banner).Of(Finish.Cloth)
+            .Cube(0f, 2.72f, -0.47f, 0.5f, 0.6f, 0.03f, Banner).Of(Finish.Cloth);
 
         // A palisade: three sharpened stakes and a rail.
         static readonly Model Palisade = Stakes();
@@ -50,19 +48,19 @@ namespace Epacenur.Runtime
             {
                 float x = i * 0.34f;
                 var c = i == 0 ? Wood : Wood * 0.9f;
-                m.Cylinder(x, 0.85f, 0f, 0.28f, 1.25f, 0.28f, c);
-                m.Cube(x, 2.15f, 0f, 0.17f, 0.17f, 0.17f, c * 0.9f).Turn(45f, 0f, 45f);
+                m.Cylinder(x, 0.85f, 0f, 0.3f, 1.25f, 0.3f, c).Of(Finish.Bark);
+                m.Cone(x, 2.27f, 0f, 0.3f, 0.36f, 0.3f, c * 1.25f).Of(Finish.Wood);
             }
             return m.Cube(0f, 1.3f, -0.16f, 1.04f, 0.12f, 0.06f, DarkWood);
         }
 
         static readonly Model PalisadePost = new Model()
-            .Cylinder(0f, 1.1f, 0f, 0.48f, 1.5f, 0.48f, Wood * 0.85f)
-            .Cube(0f, 2.65f, 0f, 0.3f, 0.3f, 0.3f, Wood * 0.8f).Turn(45f, 0f, 45f);
+            .Cylinder(0f, 1.1f, 0f, 0.48f, 1.5f, 0.48f, Wood * 0.85f).Of(Finish.Bark)
+            .Cone(0f, 2.85f, 0f, 0.48f, 0.5f, 0.48f, Wood * 1.15f).Of(Finish.Wood);
 
         static readonly Model PalisadeGatePost = new Model()
-            .Cylinder(0f, 1.3f, 0f, 0.42f, 1.7f, 0.42f, Wood * 0.85f)
-            .Cube(0f, 3.05f, 0f, 0.28f, 0.28f, 0.28f, Wood * 0.8f).Turn(45f, 0f, 45f);
+            .Cylinder(0f, 1.3f, 0f, 0.42f, 1.7f, 0.42f, Wood * 0.85f).Of(Finish.Bark)
+            .Cone(0f, 3.22f, 0f, 0.42f, 0.44f, 0.42f, Wood * 1.15f).Of(Finish.Wood);
 
         static readonly Model PalisadeLintel = new Model()
             .Cube(0f, 2.9f, 0f, 1.6f, 0.24f, 0.3f, DarkWood);
@@ -115,7 +113,7 @@ namespace Epacenur.Runtime
         // ---- Wells and signposts ----
 
         public static readonly Model WellLook = new Model()
-            .Cylinder(0f, 0.35f, 0f, 1f, 0.4f, 1f, Stone)
+            .Cylinder(0f, 0.35f, 0f, 1f, 0.4f, 1f, Stone).Of(Finish.Stone)
             .Cylinder(0f, 0.76f, 0f, 1.06f, 0.04f, 1.06f, Plinth)
             .Cylinder(0f, 0.72f, 0f, 0.8f, 0.02f, 0.8f, WellWater)
             .Cube(-0.46f, 1.25f, 0f, 0.1f, 1.7f, 0.1f, Wood)
@@ -123,8 +121,8 @@ namespace Epacenur.Runtime
             .Cylinder(0f, 1.8f, 0f, 0.07f, 0.48f, 0.07f, DarkWood).Turn(0f, 0f, 90f)
             .Cube(0f, 1.55f, 0f, 0.02f, 0.45f, 0.02f, new Rgb(0.7f, 0.62f, 0.45f))
             .Cylinder(0f, 1.3f, 0f, 0.2f, 0.12f, 0.2f, DarkWood)
-            .Cube(0f, 2.28f, -0.27f, 1.25f, 0.06f, 0.66f, Slate).Turn(35f, 0f, 0f)
-            .Cube(0f, 2.28f, 0.27f, 1.25f, 0.06f, 0.66f, Slate).Turn(-35f, 0f, 0f);
+            .Cube(0f, 2.28f, -0.27f, 1.25f, 0.06f, 0.66f, Slate).Turn(35f, 0f, 0f).Of(Finish.Slate)
+            .Cube(0f, 2.28f, 0.27f, 1.25f, 0.06f, 0.66f, Slate).Turn(-35f, 0f, 0f).Of(Finish.Slate);
 
         /// A signpost with an arm pointing out along +x (the way the road goes) and one back.
         public static readonly Model SignpostLook = new Model()
@@ -142,7 +140,7 @@ namespace Epacenur.Runtime
         static Model WatchtowerLook()
         {
             var m = new Model()
-                .Cylinder(0f, 1.4f, 0f, 2.7f, 1.8f, 2.7f, Stone * 0.92f)
+                .Cylinder(0f, 1.4f, 0f, 2.7f, 1.8f, 2.7f, Stone * 0.92f).Of(Finish.Stone)
                 .Cylinder(0f, 0.02f, 0f, 3.1f, 0.25f, 3.1f, Plinth)
                 .Cube(0f, 0.9f, -1.3f, 0.8f, 1.6f, 0.2f, new Rgb(0.12f, 0.11f, 0.1f));  // a dark doorway
             // A broken top: blocks standing up round the rim to different heights.
@@ -152,24 +150,24 @@ namespace Epacenur.Runtime
                 m.Cube(Mathf.Cos(ang) * r, 3.2f + h / 2f, Mathf.Sin(ang) * r, 0.7f, h, 0.5f, Stone * (0.88f + (i % 3) * 0.05f)).Turn(0f, -i * 40f, 0f);
             }
             // Moss and fallen stones.
-            m.Sphere(0.9f, 2.4f, 1f, 0.7f, 0.9f, 0.4f, Moss);
-            m.Sphere(-1.2f, 1.2f, 0.6f, 0.5f, 0.8f, 0.5f, Moss * 0.9f);
-            m.Cube(1.55f, 0.15f, -1.2f, 0.5f, 0.35f, 0.4f, Stone * 0.85f).Turn(0f, 30f, 10f);
-            m.Cube(-1.5f, 0.12f, -1.35f, 0.4f, 0.3f, 0.45f, Stone * 0.8f).Turn(0f, -20f, 0f);
+            m.Leaves(0.9f, 2.4f, 1f, 0.7f, 0.9f, 0.4f, Moss);
+            m.Leaves(-1.2f, 1.2f, 0.6f, 0.5f, 0.8f, 0.5f, Moss * 0.9f);
+            m.Boulder(1.55f, 0.15f, -1.2f, 0.5f, 0.35f, 0.4f, Stone * 0.85f).Turn(0f, 30f, 10f);
+            m.Boulder(-1.5f, 0.12f, -1.35f, 0.4f, 0.3f, 0.45f, Stone * 0.8f).Turn(0f, -20f, 0f);
             return m;
         }
 
         // A ruined cottage's walls: a stretch along x at three heights (they've fallen to different heights).
         static readonly Model[] CottageWall =
         {
-            new Model().Cube(0f, 0.3f, 0f, 1.02f, 1f, 0.45f, Stone * 0.9f),
-            new Model().Cube(0f, 0.65f, 0f, 1.02f, 1.7f, 0.45f, Stone * 0.9f).Cube(0.2f, 1.55f, 0f, 0.5f, 0.2f, 0.47f, Moss),
-            new Model().Cube(0f, 1f, 0f, 1.02f, 2.4f, 0.45f, Stone * 0.9f).Cube(0f, 1.4f, 0f, 0.4f, 0.5f, 0.5f, new Rgb(0.12f, 0.11f, 0.1f)),
+            new Model().Cube(0f, 0.3f, 0f, 1.02f, 1f, 0.45f, Stone * 0.9f).Of(Finish.Stone),
+            new Model().Cube(0f, 0.65f, 0f, 1.02f, 1.7f, 0.45f, Stone * 0.9f).Of(Finish.Stone).Cube(0.2f, 1.55f, 0f, 0.5f, 0.2f, 0.47f, Moss),
+            new Model().Cube(0f, 1f, 0f, 1.02f, 2.4f, 0.45f, Stone * 0.9f).Of(Finish.Stone).Cube(0f, 1.4f, 0f, 0.4f, 0.5f, 0.5f, new Rgb(0.12f, 0.11f, 0.1f)),
         };
 
         static readonly Model CottageRubble = new Model()
-            .Cube(0f, 0.12f, 0f, 0.5f, 0.3f, 0.4f, Stone * 0.85f).Turn(0f, 25f, 8f)
-            .Cube(0.3f, 0.1f, 0.25f, 0.35f, 0.25f, 0.3f, Stone * 0.8f).Turn(0f, -15f, 0f)
+            .Boulder(0f, 0.12f, 0f, 0.5f, 0.3f, 0.4f, Stone * 0.85f).Turn(0f, 25f, 8f)
+            .Boulder(0.3f, 0.1f, 0.25f, 0.35f, 0.25f, 0.3f, Stone * 0.8f).Turn(0f, -15f, 0f)
             .Cylinder(-0.2f, 0.12f, -0.1f, 0.14f, 0.7f, 0.14f, DarkWood).Turn(0f, 0f, 80f);  // a fallen beam
 
         static readonly Model Statue = new Model()
@@ -183,24 +181,24 @@ namespace Epacenur.Runtime
             .Capsule(0.36f, 2.5f, 0f, 0.13f, 0.32f, 0.13f, Pale).Turn(0f, 0f, 20f)
             .Cube(0.48f, 3.1f, 0f, 0.06f, 1.1f, 0.12f, Pale * 0.95f)   // a sword held up
             .Cube(0.48f, 2.6f, 0f, 0.3f, 0.06f, 0.12f, Pale * 0.95f)
-            .Sphere(0.35f, 0.88f, 0.35f, 0.3f, 0.12f, 0.3f, Moss);
+            .Leaves(0.35f, 0.88f, 0.35f, 0.3f, 0.12f, 0.3f, Moss);
 
         static readonly Model Obelisk = new Model()
             .Cube(0f, 0.15f, 0f, 0.98f, 0.4f, 0.98f, Plinth)
             .Cube(0f, 1.7f, 0f, 0.6f, 2.8f, 0.6f, new Rgb(0.3f, 0.3f, 0.34f))
             .Cube(0f, 3.25f, 0f, 0.45f, 0.3f, 0.45f, new Rgb(0.28f, 0.28f, 0.32f))
             .Cube(0f, 3.5f, 0f, 0.28f, 0.28f, 0.28f, new Rgb(0.85f, 0.72f, 0.3f)).Turn(45f, 0f, 45f)
-            .Cube(0f, 1.9f, 0.305f, 0.12f, 1.6f, 0.01f, new Rgb(0.4f, 0.6f, 0.95f))   // runes down each face
-            .Cube(0f, 1.9f, -0.305f, 0.12f, 1.6f, 0.01f, new Rgb(0.4f, 0.6f, 0.95f))
-            .Cube(0.305f, 1.9f, 0f, 0.01f, 1.6f, 0.12f, new Rgb(0.4f, 0.6f, 0.95f))
-            .Cube(-0.305f, 1.9f, 0f, 0.01f, 1.6f, 0.12f, new Rgb(0.4f, 0.6f, 0.95f));
+            .Cube(0f, 1.9f, 0.305f, 0.12f, 1.6f, 0.01f, new Rgb(0.4f, 0.6f, 0.95f)).Glowing()   // runes down each face
+            .Cube(0f, 1.9f, -0.305f, 0.12f, 1.6f, 0.01f, new Rgb(0.4f, 0.6f, 0.95f)).Glowing()
+            .Cube(0.305f, 1.9f, 0f, 0.01f, 1.6f, 0.12f, new Rgb(0.4f, 0.6f, 0.95f)).Glowing()
+            .Cube(-0.305f, 1.9f, 0f, 0.01f, 1.6f, 0.12f, new Rgb(0.4f, 0.6f, 0.95f)).Glowing();
 
         static readonly Model Cairn = new Model()
-            .Sphere(0f, 0.15f, 0f, 1f, 0.5f, 0.95f, Stone * 0.85f)
-            .Sphere(0.05f, 0.5f, -0.03f, 0.75f, 0.4f, 0.7f, Stone * 0.95f)
-            .Sphere(-0.03f, 0.82f, 0.02f, 0.55f, 0.32f, 0.5f, Stone * 0.9f)
-            .Sphere(0f, 1.08f, 0f, 0.36f, 0.24f, 0.36f, Stone)
-            .Sphere(0.02f, 1.27f, 0f, 0.2f, 0.16f, 0.2f, Stone * 1.05f);
+            .Boulder(0f, 0.15f, 0f, 1f, 0.5f, 0.95f, Stone * 0.85f)
+            .Boulder(0.05f, 0.5f, -0.03f, 0.75f, 0.4f, 0.7f, Stone * 0.95f)
+            .Boulder(-0.03f, 0.82f, 0.02f, 0.55f, 0.32f, 0.5f, Stone * 0.9f)
+            .Boulder(0f, 1.08f, 0f, 0.36f, 0.24f, 0.36f, Stone)
+            .Boulder(0.02f, 1.27f, 0f, 0.2f, 0.16f, 0.2f, Stone * 1.05f);
 
         /// A region's ruin or landmark, with its name over it.
         public static void Landmark(World world, RegionPlan plan)

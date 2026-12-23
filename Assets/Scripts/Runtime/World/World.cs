@@ -34,13 +34,13 @@ namespace Epacenur.Runtime
     /// where to put. GroundTile gives the world tile under one (for chunks, maps and danger).
     public sealed class World : MonoBehaviour
     {
-        /// The ground and water are on this layer, seen to the edge of the fog; everything else (trees, rocks,
-        /// buildings, people) is culled a little nearer, where the fog has mostly hidden it (CameraRig).
+        /// The ground and water are on this layer, seen as far as they go; everything else (trees, rocks, buildings,
+        /// people) as far as the loaded chunks do (CameraRig). Beyond is FarLand.
         public const int FarLayer = 8;
         /// Grass, flowers and bushes: only drawn this near (they're small, and there are a great many).
         public const int DetailLayer = 9;
         public const float DetailCullDistance = 70f;
-        public const float NearCullDistance = 115f;
+        public const float NearCullDistance = 150f;
 
         public const int LoadRadius = 9;     // chunks loaded in each direction round the player (at least 144 tiles: past the fog)
         public const int StartRadius = 3;    // loaded at once on arriving; the rest streams in, nearest first
@@ -85,6 +85,9 @@ namespace Epacenur.Runtime
             heights[key] = h;
             return h;
         }
+
+        /// How high the land is under a world-space point (0 where it's flat: the dev plot and dungeons).
+        public float GroundUnder(Vector3 p) => heightMap == null ? 0f : (float)heightMap.Elevation(p.x + Origin.X, p.z + Origin.Z);
 
         /// A tile's centre on the ground, in world space.
         public static Vector3 TileCenter(Tile t)
@@ -240,7 +243,8 @@ namespace Epacenur.Runtime
         readonly Dictionary<long, Owner> chunks = new Dictionary<long, Owner>();
         readonly Dictionary<long, Owner> regions = new Dictionary<long, Owner>();
         readonly Dictionary<long, int> regionChunks = new Dictionary<long, int>();
-        Transform backdrop;
+        Transform backdrop;      // plain green out to the edge: the dev plot's, and the overworld's without the far land
+        FarLand far;
         // The minimap's colours: per loaded chunk (overworld) or for the whole dev plot.
         readonly Dictionary<long, Color32[]> chunkColours = new Dictionary<long, Color32[]>();
         Color32[] devColours;
@@ -274,9 +278,11 @@ namespace Epacenur.Runtime
                 foreach (var b in bases)
                     b.Restore(world.Bases);
             world.Bases.Refresh();
-            // Darker grass far out under everything (it follows the player), so the map never floats in the sky.
+            // Darker grass far out under everything (it follows the player), so the map never floats in the sky; the
+            // overworld has real land out there instead.
             world.backdrop = Visuals.Prim(PrimitiveType.Cube, null, new Vector3(0f, -0.3f, 0f), new Vector3(480f, 0.5f, 480f), new Color(0.24f, 0.4f, 0.19f)).transform;
             world.backdrop.name = "Backdrop";
+            world.far = FarLand.Create(world.Overworld, world.transform, world.BlendedGroundMaterial());
             world.Enter(map, world.Overworld.Spawn, StartRadius);
             return world;
         }
@@ -284,9 +290,13 @@ namespace Epacenur.Runtime
         void OnDestroy()
         {
             Worker?.Stop();
+            far?.Stop();
             if (backdrop != null)
                 Destroy(backdrop.gameObject);
         }
+
+        /// Whether the far land's still being worked out.
+        public bool FarLandBusy => far != null && far.Busy;
 
         /// Goes to a map (building it) and loads round `at`: `radius` chunks now, the rest as you play.
         void Enter(MapId map, Tile at, int radius)
@@ -298,6 +308,8 @@ namespace Epacenur.Runtime
             heights.Clear();
             at = GroundTile(at);
             SetOrigin(map != MapId.Overworld ? new Tile(0, 0) : Snap(at));
+            far?.Show(map == MapId.Overworld);
+            backdrop.gameObject.SetActive(map != MapId.Overworld || far == null);
             if (map == MapId.DevPlot)
                 BuildDevPlot();
             else if (map == MapId.Dungeon)
@@ -336,6 +348,7 @@ namespace Epacenur.Runtime
                 return;
             var p = player.transform.position;
             backdrop.position = new Vector3(p.x, -0.3f, p.z);
+            Shader.SetGlobalVector("_EpPlayer", new Vector4(p.x, p.y, p.z, 0f));  // the grass parts round you
             UpdateGravestone();
             if (Map != MapId.Overworld)
                 return;
@@ -344,6 +357,7 @@ namespace Epacenur.Runtime
             AskAhead(tile);
             LoadAround(tile, LoadRadius, ChunksPerFrame, StreamMillis);
             UnloadBeyond(tile, LoadRadius + 1);
+            far?.Update(tile);
         }
 
         Tile askedAround = new Tile(int.MinValue, 0);
@@ -381,6 +395,8 @@ namespace Epacenur.Runtime
         {
             Origin = o;
             transform.position = -new Vector3(o.X, 0f, o.Z);
+            // Where the origin is, for shaders' patterns on the land (they repeat well within this).
+            Shader.SetGlobalVector("_EpOrigin", new Vector4(o.X % 4096, o.Z % 4096, 0f, 0f));
         }
 
         /// Far from the origin, floats lose precision: move the origin to the player, and everything
@@ -454,6 +470,7 @@ namespace Epacenur.Runtime
             var owner = NewOwner("Chunk " + cx + ", " + cz);
             chunks[key] = owner;
             chunkGrid.Load(cx, cz, Overworld.IsBlocked);
+            far?.Loaded(cx, cz, true);
             chunkColours[key] = Worker.TakeColours(key) ?? ChunkColoursFor(Overworld, cx, cz);
             building = owner;
             OverworldBuilder.BuildChunk(this, cx, cz);
@@ -484,6 +501,7 @@ namespace Epacenur.Runtime
             chunkColours.Remove(key);
             TakeDown(owner);
             chunkGrid.Unload(cx, cz);
+            far?.Loaded(cx, cz, false);
             long rkey = RegionKey(cx, cz);
             int n = regionChunks[rkey] - 1;
             if (n > 0)
@@ -501,8 +519,11 @@ namespace Epacenur.Runtime
 
         void UnloadAll()
         {
-            foreach (var owner in chunks.Values)
-                TakeDown(owner);
+            foreach (var pair in chunks)
+            {
+                TakeDown(pair.Value);
+                far?.Loaded((int)(pair.Key >> 32), (int)(uint)pair.Key, false);
+            }
             foreach (var owner in regions.Values)
                 TakeDown(owner);
             chunks.Clear();
@@ -520,9 +541,7 @@ namespace Epacenur.Runtime
                 TakeDown(dev);
             dev = null;
             devGrid = null;
-            if (dungeonWalls != null)
-                ModelBuilder.Forget(dungeonWalls);  // its merged mesh isn't needed once you've left
-            dungeonWalls = null;
+            ForgetDungeon();
             Areas.Clear();
         }
 
@@ -600,14 +619,13 @@ namespace Epacenur.Runtime
                 if (shader != null)
                 {
                     var m = new Material(shader);
-                    m.SetTexture("_GrassTex", Visuals.GrassTexture());
-                    m.SetTexture("_EarthTex", Visuals.EarthTexture());
-                    m.SetTexture("_RockTex", Visuals.RockTexture());
-                    m.SetTexture("_SnowTex", Visuals.SnowTexture());
+                    m.SetTexture("_GrassTex", Textures.Get(Textures.Kind.Grass));
+                    m.SetTexture("_EarthTex", Textures.Get(Textures.Kind.Earth));
+                    m.SetTexture("_RockTex", Textures.Get(Textures.Kind.Rock));
+                    m.SetTexture("_SnowTex", Textures.Get(Textures.Kind.Snow));
                     m.SetColor("_EarthTint", GroundBlend.EarthTint);
                     m.SetColor("_RockTint", GroundBlend.RockTint);
                     m.SetColor("_SnowTint", GroundBlend.SnowTint);
-                    m.SetTextureScale("_GrassTex", Vector2.one * (Overworld.ChunkSize / Visuals.TextureTiles));
                     m.SetFloat("_Detail", GroundBlend.Detail);
                     m.SetFloat("_Edge", GroundBlend.Edge);
                     blendedGround = m;
@@ -648,8 +666,8 @@ namespace Epacenur.Runtime
 
         static readonly Color[] BiomeGround =
         {
-            new Color(0.38f, 0.56f, 0.25f),  // meadow: fresh green
-            new Color(0.26f, 0.44f, 0.19f),  // woodland: deep green
+            new Color(0.4f, 0.53f, 0.27f),   // meadow: fresh green
+            new Color(0.29f, 0.42f, 0.21f),  // woodland: deep green
             new Color(0.3f, 0.44f, 0.3f),    // marsh: grey-green
             new Color(0.43f, 0.47f, 0.33f),  // highlands: dry, stony
             new Color(0.37f, 0.32f, 0.23f),  // wasteland: scorched brown
@@ -681,9 +699,9 @@ namespace Epacenur.Runtime
         /// Up the ladder: back out of the cave mouth.
         public void GoUp() => Travel(MapId.Overworld, Overworld.CaveApproach(CurrentCave));
 
-        static readonly Color DungeonFloor = new Color(0.22f, 0.2f, 0.19f), DungeonLine = new Color(0.18f, 0.16f, 0.15f);
-        static readonly Rgb Rockface = new Rgb(0.3f, 0.28f, 0.26f), RockTop = new Rgb(0.2f, 0.19f, 0.18f);
-        Model dungeonWalls;
+        static readonly Color DungeonFloor = new Color(0.34f, 0.31f, 0.28f), DungeonLine = new Color(0.33f, 0.3f, 0.27f);
+        static readonly Rgb Rockface = new Rgb(0.37f, 0.33f, 0.29f), RockTop = new Rgb(0.3f, 0.27f, 0.25f);
+        Model dungeonWalls, dungeonCrags;
 
         /// The dungeon: dark stone floor, walls of rock round every room and corridor, torches, the ladder up,
         /// a group of monsters in most rooms and the boss in the furthest.
@@ -692,11 +710,11 @@ namespace Epacenur.Runtime
             var d = CurrentDungeon;
             devGrid = new TileGrid(d.Width, d.Height);
             dev = NewOwner("Dungeon");
-            BuildGround(new RectInt(0, 0, d.Width, d.Height), DungeonFloor, DungeonLine);
+            BuildGround(new RectInt(0, 0, d.Width, d.Height), DungeonFloor, DungeonLine, Finish.Cobble);
             // Rock walls: a block on every rock tile next to floor (one merged mesh, solid to walk into).
-            if (dungeonWalls != null)
-                ModelBuilder.Forget(dungeonWalls);
+            ForgetDungeon();
             dungeonWalls = new Model();
+            dungeonCrags = new Model();  // rough rock along their tops and here and there at their feet, just to look at
             for (int x = 0; x < d.Width; x++)
                 for (int z = 0; z < d.Height; z++)
                 {
@@ -712,10 +730,15 @@ namespace Epacenur.Runtime
                     if (edge)
                     {
                         float h = 2.6f + (float)((x * 7 + z * 13) % 5) * 0.15f;
-                        dungeonWalls.Cube(x, h / 2f, z, 1.02f, h, 1.02f, Rockface).Cube(x, h, z, 1.04f, 0.1f, 1.04f, RockTop);
+                        dungeonWalls.Cube(x, h / 2f, z, 1.02f, h, 1.02f, Rockface).Of(Finish.Rock);
+                        int turn = (x * 37 + z * 91) % 360;
+                        dungeonCrags.Boulder(x, h, z, 1.5f, 0.8f + turn % 7 * 0.08f, 1.5f, RockTop).Turn(0f, turn, 0f);
+                        if (turn % 5 == 0)
+                            dungeonCrags.Boulder(x, 0.1f, z, 1.35f, 0.7f + turn % 7 * 0.1f, 1.35f, Rockface * 0.9f).Turn(0f, turn * 1.7f, 0f);
                     }
                 }
             var walls = ModelBuilder.Build(dungeonWalls, dev.Root, "Walls");
+            ModelBuilder.Build(dungeonCrags, dev.Root, "Crags");
             var wallMesh = walls.GetComponent<MeshFilter>();
             if (wallMesh != null)
                 walls.gameObject.AddComponent<MeshCollider>().sharedMesh = wallMesh.sharedMesh;
@@ -760,6 +783,16 @@ namespace Epacenur.Runtime
             FinishDungeon(d);
         }
 
+        /// The dungeon's merged meshes aren't needed once you've left.
+        void ForgetDungeon()
+        {
+            if (dungeonWalls != null)
+                ModelBuilder.Forget(dungeonWalls);
+            if (dungeonCrags != null)
+                ModelBuilder.Forget(dungeonCrags);
+            dungeonWalls = dungeonCrags = null;
+        }
+
         void FinishDungeon(DungeonLayout d)
         {
             ShowPiles(DungeonPiles(CaveKey));
@@ -781,8 +814,8 @@ namespace Epacenur.Runtime
             light.transform.localPosition = new Vector3(0f, 0.3f, -0.4f);
             light.type = LightType.Point;
             light.color = new Color(1f, 0.65f, 0.35f);
-            light.range = 9f;
-            light.intensity = 1.6f;
+            light.range = 11f;
+            light.intensity = 1.9f;
             light.shadows = LightShadows.None;
         }
 
@@ -831,16 +864,20 @@ namespace Epacenur.Runtime
         }
 
         /// A walled area's ground: a slab whose top is at y = 0, edges on tile boundaries, with a faint line round each tile.
-        public void BuildGround(RectInt region, Color fill, Color line)
+        public void BuildGround(RectInt region, Color fill, Color line, Finish finish = Finish.Plain)
         {
             var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
             ground.name = "Ground";
             ground.transform.SetParent(BuildRoot, false);
             ground.transform.localPosition = new Vector3(region.x + (region.width - 1) * 0.5f, -0.25f, region.y + (region.height - 1) * 0.5f);
             ground.transform.localScale = new Vector3(region.width, 0.5f, region.height);
-            var mat = Visuals.NewMat(Color.white);
-            mat.mainTexture = Visuals.TileTexture(fill, line);
-            mat.mainTextureScale = new Vector2(region.width, region.height);
+            bool textured = finish != Finish.Plain && Visuals.OwnShader("Solid") != null;
+            var mat = textured ? Visuals.Mat(fill, finish) : Visuals.NewMat(Color.white);
+            if (!textured)
+            {
+                mat.mainTexture = Visuals.TileTexture(fill, line);
+                mat.mainTextureScale = new Vector2(region.width, region.height);
+            }
             ground.GetComponent<Renderer>().sharedMaterial = mat;
         }
 

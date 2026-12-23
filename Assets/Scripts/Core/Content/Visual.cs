@@ -3,9 +3,16 @@ using System.Collections.Generic;
 namespace Epacenur.Core
 {
     // There are no art assets: items, monsters, trees and so on describe how they look as plain data,
-    // and the game builds it from Unity's primitive shapes (Runtime: ModelBuilder, IconPainter).
+    // and the game builds it from simple shapes (Runtime: ModelBuilder, IconPainter).
 
-    public enum Shape { Cube, Sphere, Cylinder, Capsule }
+    /// The first four are Unity's own primitives (its cylinder and capsule are 2 tall at scale 1). The rest the
+    /// game makes, each filling a 1 x 1 x 1 box at scale 1: a cone, a rough boulder, a ball of leaves on cards
+    /// (Leaves), a ring of drooping boughs (Boughs: a pine's tier) and a curtain of hanging strands (Fronds).
+    public enum Shape { Cube, Sphere, Cylinder, Capsule, Cone, Boulder, Leaves, Boughs, Fronds }
+
+    /// What a part is made of, which gives it its texture. Guess: go by its colour and shape (browns are wood, warm
+    /// greys stone, cool ones metal; see Finishes).
+    public enum Finish { Guess, Plain, Wood, Planks, Bark, Stone, Rock, Earth, Gravel, Plaster, Brick, Cobble, Thatch, Tiles, Slate, Shingles, Cloth, Metal, Glass, Leaf, Needle, Frond, Petal }
 
     /// One primitive shape of a model: position, size (Unity primitive scale), rotation (Euler degrees), colour.
     public struct Part
@@ -14,6 +21,7 @@ namespace Epacenur.Core
         public Vec3 Position, Scale, Rotation;
         public Rgb Colour;
         public bool Glow;  // lights itself (fire, a furnace's mouth)
+        public Finish Finish;
     }
 
     /// A model placed inside another, moved, turned (Euler degrees) and scaled as a group.
@@ -56,6 +64,34 @@ namespace Epacenur.Core
             var p = Parts[Parts.Count - 1];
             p.Rotation = new Vec3(rx, ry, rz);
             Parts[Parts.Count - 1] = p;
+            return this;
+        }
+
+        public Model Cone(float x, float y, float z, float sx, float sy, float sz, Rgb c) => Add(Shape.Cone, new Vec3(x, y, z), new Vec3(sx, sy, sz), c);
+        public Model Boulder(float x, float y, float z, float sx, float sy, float sz, Rgb c) => Add(Shape.Boulder, new Vec3(x, y, z), new Vec3(sx, sy, sz), c).Of(Finish.Rock);
+        public Model Leaves(float x, float y, float z, float sx, float sy, float sz, Rgb c, Finish kind = Finish.Leaf) => Add(Shape.Leaves, new Vec3(x, y, z), new Vec3(sx, sy, sz), c).Of(kind);
+        public Model Boughs(float x, float y, float z, float sx, float sy, float sz, Rgb c) => Add(Shape.Boughs, new Vec3(x, y, z), new Vec3(sx, sy, sz), c).Of(Finish.Needle);
+        public Model Fronds(float x, float y, float z, float sx, float sy, float sz, Rgb c) => Add(Shape.Fronds, new Vec3(x, y, z), new Vec3(sx, sy, sz), c).Of(Finish.Frond);
+
+        /// Says what the last part is made of.
+        public Model Of(Finish finish)
+        {
+            var p = Parts[Parts.Count - 1];
+            p.Finish = finish;
+            Parts[Parts.Count - 1] = p;
+            return this;
+        }
+
+        /// Says what every part so far that hasn't been told is made of.
+        public Model AllOf(Finish finish)
+        {
+            for (int i = 0; i < Parts.Count; i++)
+            {
+                var p = Parts[i];
+                if (p.Finish == Finish.Guess)
+                    p.Finish = finish;
+                Parts[i] = p;
+            }
             return this;
         }
 

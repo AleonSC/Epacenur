@@ -521,6 +521,34 @@ namespace Epacenur.Core
             return h;
         }
 
+        /// The ground's height for looking at from far away: Elevation, but without rivers' and ponds' beds (their
+        /// valleys are there). Quicker, and only towns' ground is remembered, so asking about a lot of land doesn't
+        /// push what's nearby out of the caches.
+        public double FarElevation(double x, double z)
+        {
+            var best = Levelling(x, z, out double flat, out double nearest, out double levelAt);
+            if (flat > 0 && best.Kind == RegionKind.Town)
+                return Elevation(x, z);
+            return flat >= 1 ? levelAt : Natural(x, z, nearest) * (1 - flat) + levelAt * flat;
+        }
+
+        /// The water at a point, for looking at from far away. `river`: how far the river's middle is, in halves of its
+        /// width (under 0 on one side of it, over 0 on the other; within 1 is water, and it's huge where none runs).
+        /// `pond`: over 0 in a pond. Both change smoothly, so they can be worked out at points some way apart.
+        public void FarWater(double x, double z, out double river, out double pond)
+        {
+            Levelling(x, z, out double flat, out double nearest, out _);
+            pond = PondNoise(x, z) - PondLevel(x, z);
+            if (flat > 0)
+                pond = Math.Min(pond, -0.1);
+            double dist = RiverDistance(x, z, out double strength), presence = RiverAllowed(x, z) * strength;
+            double most = nearest < LevelBlend || presence < RiverFull ? 99 : Math.Min(99, dist / (RiverWidth * presence));
+            river = riverField.At(x, z) < 0.5 ? -most : most;
+        }
+
+        /// How likely trees are at a tile (0..1): how dark the forest's floor is from far away.
+        public double FarWoods(Tile t) => TreeChance(Thicket(t), BiomeAt(t));
+
         /// How much of the land's rise and fall shows in a town: a share of it, never more than a few units.
         static double TownRelief(double rise)
         {
@@ -1047,9 +1075,7 @@ namespace Epacenur.Core
         /// lower-left tiles), so no two ever touch, even diagonally: you can always walk between them.
         Terrain Growth(Tile t, RegionPlan plan)
         {
-            int cx = FloorDiv(t.X, 3), cz = FloorDiv(t.Z, 3);
-            int ox = Hash(cx, cz, 5) < 0.5 ? 0 : 1, oz = Hash(cx, cz, 6) < 0.5 ? 0 : 1;
-            if (t.X != cx * 3 + ox || t.Z != cz * 3 + oz)
+            if (t != GrowthTile(FloorDiv(t.X, 3), FloorDiv(t.Z, 3)))
                 return Terrain.Grass;
             // Not next to water (shores stay walkable), roads, or within two of a door.
             for (int dx = -2; dx <= 2; dx++)
@@ -1069,16 +1095,44 @@ namespace Epacenur.Core
             // wasteland's trees few and far between. (No ore out here: rocks to mine are only in quarries.)
             double roll = Hash(t.X, t.Z, 7);
             var biome = BiomeAt(t);
-            Warp(t.X, t.Z, 50.0, 20.0, out double wx, out double wz);
-            double n0 = forest.Fractal(wx / 14.0, wz / 14.0, 4);
+            double n0 = Thicket(t);
             // Flax fields in open meadows (not in forests).
             if (biome == Biome.Meadow && n0 < 0.48 && fields.Fractal(t.X / 12.0, t.Z / 12.0, 2) > 0.66)
                 return roll < 0.75 ? Terrain.Flax : Terrain.Grass;
+            return roll < TreeChance(n0, biome) ? Terrain.Tree : Terrain.Grass;
+        }
+
+        /// The tile of a 3 x 3 cell that whatever grows in it stands on.
+        Tile GrowthTile(int cx, int cz) => new Tile(cx * 3 + (Hash(cx, cz, 5) < 0.5 ? 0 : 1), cz * 3 + (Hash(cx, cz, 6) < 0.5 ? 0 : 1));
+
+        /// How thick the forest is at a tile (a smooth noise, 0..1).
+        double Thicket(Tile t)
+        {
+            Warp(t.X, t.Z, 50.0, 20.0, out double wx, out double wz);
+            return forest.Fractal(wx / 14.0, wz / 14.0, 4);
+        }
+
+        /// The chance of a tree in a cell.
+        static double TreeChance(double thicket, Biome biome)
+        {
             double shift = biome == Biome.Woodland ? -0.1 : biome == Biome.Meadow ? 0.02 : biome == Biome.Highlands ? 0.08 : 0;
-            double chance = n0 > 0.58 + shift ? 0.85 : n0 > 0.42 + shift ? 0.3 : 0.04;
-            if (biome == Biome.Wasteland)
-                chance *= 0.35;
-            return roll < chance ? Terrain.Tree : Terrain.Grass;
+            double chance = thicket > 0.58 + shift ? 0.85 : thicket > 0.42 + shift ? 0.3 : 0.04;
+            return biome == Biome.Wasteland ? chance * 0.35 : chance;
+        }
+
+        /// Whether a tree stands in a 3 x 3 cell, near enough for looking at from far away: the same trees as Growth's,
+        /// but for a few by roads and shores and in flax fields, which it doesn't check for. Far cheaper, and it
+        /// remembers nothing, so asking about a lot of land doesn't push what's nearby out of the caches.
+        public bool FarTree(int cx, int cz, out Tile t)
+        {
+            t = GrowthTile(cx, cz);
+            double roll = Hash(t.X, t.Z, 7);
+            if (roll >= 0.85)
+                return false;
+            if (roll >= TreeChance(Thicket(t), BiomeAt(t)))
+                return false;
+            var plan = PlanAt(t);
+            return plan.At(t) == Terrain.Grass && !plan.KeepsClear(t) && !IsPond(t) && !IsRiver(t);
         }
 
         static int FloorDiv(int a, int b) => a >= 0 ? a / b : (a + 1) / b - 1;

@@ -99,11 +99,19 @@ namespace Epacenur.Content
                 .Cube(-0.48f, 0.22f, -0.3f, 0.07f, 0.45f, 0.07f, wood).Cube(0.48f, 0.22f, -0.3f, 0.07f, 0.45f, 0.07f, wood)
                 .Cube(-0.48f, 0.22f, 0.3f, 0.07f, 0.45f, 0.07f, wood).Cube(0.48f, 0.22f, 0.3f, 0.07f, 0.45f, 0.07f, wood)
                 .Cube(-0.5f, 1.05f, 0.33f, 0.06f, 1.2f, 0.06f, wood).Cube(0.5f, 1.05f, 0.33f, 0.06f, 1.2f, 0.06f, wood)
-                .Cube(-0.5f, 0.85f, -0.33f, 0.06f, 0.8f, 0.06f, wood).Cube(0.5f, 0.85f, -0.33f, 0.06f, 0.8f, 0.06f, wood)
-                .Cube(0f, 1.5f, 0f, 1.25f, 0.05f, 0.95f, awning).Turn(-12f, 0f, 0f);
+                .Cube(-0.5f, 0.85f, -0.33f, 0.06f, 0.8f, 0.06f, wood).Cube(0.5f, 0.85f, -0.33f, 0.06f, 0.8f, 0.06f, wood);
+            // A striped cloth awning, its front edge hanging down in tabs.
+            var cream = new Rgb(0.86f, 0.81f, 0.7f);
+            for (int i = 0; i < 5; i++)
+            {
+                var c = i % 2 == 0 ? awning * 0.85f : cream;
+                float x = (i - 2) * 0.26f;
+                bare.Cube(x, 1.5f, 0f, 0.26f, 0.03f, 1f, c).Turn(-12f, 0f, 0f).Of(Finish.Cloth)
+                    .Cube(x, 1.33f, -0.49f, 0.26f, 0.15f, 0.02f, c).Of(Finish.Cloth);
+            }
             var full = new Model().Include(bare);
             for (int i = 0; i < 4; i++)
-                full.Cube(-0.36f + i * 0.24f, 0.55f, (i % 2) * 0.15f - 0.1f, 0.18f, 0.12f, 0.18f, goods * (0.9f + 0.05f * i));
+                full.Sphere(-0.36f + i * 0.24f, 0.55f, (i % 2) * 0.15f - 0.1f, 0.21f, 0.15f, 0.26f, goods * (0.9f + 0.05f * i));
             var node = db.Add(new NodeDef
             {
                 Id = id, Name = name, Action = "Steal-from", Examine = "A market stall (Thieving " + level + ").",

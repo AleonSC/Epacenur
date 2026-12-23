@@ -229,9 +229,10 @@ namespace Epacenur.Runtime
             }
             if (FindFirstObjectByType<AudioListener>() == null)
                 cam.gameObject.AddComponent<AudioListener>();
-            var sky = new Color(0.62f, 0.78f, 0.92f);
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = sky;
+            var skyShader = Visuals.OwnShader("Sky");
+            if (skyShader != null)
+                RenderSettings.skybox = new Material(skyShader);
+            cam.clearFlags = skyShader != null ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
 
             Light sun = null;
             foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
@@ -242,20 +243,20 @@ namespace Epacenur.Runtime
                 sun = new GameObject("Sun").AddComponent<Light>();
                 sun.type = LightType.Directional;
             }
-            sun.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
-            sun.intensity = 1.1f;
-            sun.color = new Color(1f, 0.96f, 0.88f);
             sun.shadows = LightShadows.Soft;
+            sun.shadowBias = 0.03f;
+            sun.shadowNormalBias = 0.35f;
             Sun = sun;
-            QualitySettings.shadowDistance = 70f;  // shadows near you; the far hills don't need them
+            QualitySettings.shadowDistance = 80f;  // shadows near you; the far hills don't need them
+            QualitySettings.shadowCascades = 4;    // sharp close by
+            QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
+            QualitySettings.antiAliasing = 4;
 
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.5f, 0.53f, 0.58f);
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
             RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = sky;
-            RenderSettings.fogStartDistance = 70f;
-            RenderSettings.fogEndDistance = 140f;  // short of where the loaded chunks end (at least 144 tiles out)
+            RenderSettings.fogMode = FogMode.Exponential;
+            PostFx.On(cam);
+            new DayNight(sun, cam, 0.36f, 0);  // a fine morning, until a world's own clock takes over
             return cam;
         }
 

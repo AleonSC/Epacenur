@@ -9,7 +9,7 @@ namespace Epacenur.Runtime
     /// ponds, trees, rocks and fishing spot, and a region's buildings, goblin camp, shrine, quarry and place names.
     public static class OverworldBuilder
     {
-        static readonly Color Tilled = new Color(0.4f, 0.3f, 0.19f);
+        static readonly Color Tilled = new Color(0.36f, 0.27f, 0.18f);
         static readonly Color Planks = new Color(0.5f, 0.36f, 0.22f), Water = new Color(0.2f, 0.42f, 0.7f);
         static readonly Color Stone = new Color(0.62f, 0.6f, 0.56f);
         static readonly Color Gold = new Color(1f, 0.85f, 0.3f), Paving = new Color(0.58f, 0.58f, 0.6f), Gravel = new Color(0.5f, 0.47f, 0.42f);
@@ -27,15 +27,14 @@ namespace Epacenur.Runtime
                     terrain[x, z] = ow.At(new Tile(x0 + x, z0 + z));
 
             var ground = Ground(world, x0, z0, size, root);
-            var heights = ground.Heights;
 
             // Dirt roads and the trampled ground of camps and cave mouths, fading into the ground round them.
             DirtPaths.Build(world, ground, x0, z0, size, root);
             // Ground overlays (paving, gravel, floors, fields): sheets that follow the ground.
-            Sheet(ow, terrain, x0, z0, root, Paving, 0.025f, (k, t) => k == Terrain.Stone);
-            Sheet(ow, terrain, x0, z0, root, Gravel, 0.02f, (k, t) => k == Terrain.Quarry || (k == Terrain.Rock && ow.PlanAt(t).Kind == RegionKind.Quarry));
-            Sheet(ow, terrain, x0, z0, root, Planks, 0.03f, (k, t) => k == Terrain.Floor || k == Terrain.Door);
-            Sheet(ow, terrain, x0, z0, root, Tilled, 0.02f, (k, t) => k == Terrain.Field);
+            Sheet(ow, terrain, x0, z0, root, Paving, Finish.Cobble, 0.025f, (k, t) => k == Terrain.Stone);
+            Sheet(ow, terrain, x0, z0, root, Gravel, Finish.Gravel, 0.02f, (k, t) => k == Terrain.Quarry || (k == Terrain.Rock && ow.PlanAt(t).Kind == RegionKind.Quarry));
+            Sheet(ow, terrain, x0, z0, root, Planks, Finish.Planks, 0.03f, (k, t) => k == Terrain.Floor || k == Terrain.Door);
+            Sheet(ow, terrain, x0, z0, root, Tilled, Finish.Earth, 0.02f, (k, t) => k == Terrain.Field);
             // Water lies at its own level (it fills the valley floors), its shore rounded, over the sandy bed and banks
             // DirtPaths paints; bridges carry you over rivers.
             Waters.Build(ow, x0, z0, size, root, Water);
@@ -63,7 +62,7 @@ namespace Epacenur.Runtime
                 }
 
             // Grass, flowers and bushes over the open ground.
-            Foliage.Build(ow, terrain, x0, z0, heights, root, new System.Random((int)(ow.Hash(cx, cz, 15) * int.MaxValue)));
+            Foliage.Build(ow, terrain, x0, z0, ground, root, new System.Random((int)(ow.Hash(cx, cz, 15) * int.MaxValue)));
 
             // A fishing spot on a pond's shore, moving along the part of it in this chunk.
             var shore = ow.Shore(tiles);
@@ -170,7 +169,7 @@ namespace Epacenur.Runtime
         }
 
         /// A sheet of quads, one per tile that `which` picks, just over the ground (by `lift`), following it.
-        static void Sheet(Overworld ow, Terrain[,] terrain, int x0, int z0, Transform root, Color colour, float lift,
+        static void Sheet(Overworld ow, Terrain[,] terrain, int x0, int z0, Transform root, Color colour, Finish finish, float lift,
             System.Func<Terrain, Tile, bool> which)
         {
             int size = terrain.GetLength(0);
@@ -202,7 +201,7 @@ namespace Epacenur.Runtime
             go.layer = World.FarLayer;
             go.transform.SetParent(root, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            go.AddComponent<MeshRenderer>().sharedMaterial = Visuals.Mat(colour);
+            go.AddComponent<MeshRenderer>().sharedMaterial = Visuals.Mat(colour, finish);
             go.AddComponent<OwnedMesh>().Mesh = mesh;
         }
 

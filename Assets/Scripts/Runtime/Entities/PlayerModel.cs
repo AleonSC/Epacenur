@@ -8,6 +8,10 @@ namespace Epacenur.Runtime
     /// and its animations (walking, swinging, kneeling).
     public sealed partial class PlayerController
     {
+        /// A piece of the body or its clothes (brown boots aren't made of wood, whatever their colour says).
+        static GameObject Body(PrimitiveType type, Transform parent, Vector3 at, Vector3 scale, Color c) =>
+            Visuals.Prim(type, parent, at, scale, c, false, Finish.Plain);
+
         Transform model, armPivot, armLeft, legLeft, legRight, cape, hand, shieldArm;
         readonly Dictionary<string, Transform> heldModels = new Dictionary<string, Transform>();
         readonly List<GameObject> wornParts = new List<GameObject>();
@@ -37,58 +41,58 @@ namespace Epacenur.Runtime
             legRight = Limb("Right leg", new Vector3(0.12f, 0.86f, 0f));
             foreach (var leg in new[] { legLeft, legRight })
             {
-                Visuals.Prim(PrimitiveType.Capsule, leg, new Vector3(0f, -0.22f, 0f), new Vector3(0.18f, 0.24f, 0.18f), trousers);
-                Visuals.Prim(PrimitiveType.Capsule, leg, new Vector3(0f, -0.54f, 0f), new Vector3(0.15f, 0.22f, 0.15f), trousers);
-                Visuals.Prim(PrimitiveType.Cube, leg, new Vector3(0f, -0.79f, 0.04f), new Vector3(0.16f, 0.13f, 0.28f), boots);
-                Visuals.Prim(PrimitiveType.Cylinder, leg, new Vector3(0f, -0.68f, 0f), new Vector3(0.19f, 0.04f, 0.19f), leather);
+                Body(PrimitiveType.Capsule, leg, new Vector3(0f, -0.22f, 0f), new Vector3(0.18f, 0.24f, 0.18f), trousers);
+                Body(PrimitiveType.Capsule, leg, new Vector3(0f, -0.54f, 0f), new Vector3(0.15f, 0.22f, 0.15f), trousers);
+                Body(PrimitiveType.Cube, leg, new Vector3(0f, -0.79f, 0.04f), new Vector3(0.16f, 0.13f, 0.28f), boots);
+                Body(PrimitiveType.Cylinder, leg, new Vector3(0f, -0.68f, 0f), new Vector3(0.19f, 0.04f, 0.19f), leather);
             }
 
             // Body: hips, tunic with a flared skirt and gold trim, belt and buckle.
-            Visuals.Prim(PrimitiveType.Cube, model, new Vector3(0f, 0.9f, 0f), new Vector3(0.4f, 0.16f, 0.24f), trousers);
-            Visuals.Prim(PrimitiveType.Cylinder, model, new Vector3(0f, 0.93f, 0f), new Vector3(0.5f, 0.09f, 0.34f), tunic);
-            Visuals.Prim(PrimitiveType.Cylinder, model, new Vector3(0f, 0.85f, 0f), new Vector3(0.51f, 0.012f, 0.35f), trim);
-            Visuals.Prim(PrimitiveType.Capsule, model, new Vector3(0f, 1.2f, 0f), new Vector3(0.5f, 0.38f, 0.32f), tunic);
-            Visuals.Prim(PrimitiveType.Cube, model, new Vector3(0f, 1.24f, 0.155f), new Vector3(0.05f, 0.36f, 0.02f), trim);
-            Visuals.Prim(PrimitiveType.Cube, model, new Vector3(0f, 1.42f, 0.14f), new Vector3(0.24f, 0.04f, 0.04f), trim);
-            Visuals.Prim(PrimitiveType.Cylinder, model, new Vector3(0f, 1.01f, 0f), new Vector3(0.45f, 0.03f, 0.31f), leather);
-            Visuals.Prim(PrimitiveType.Cube, model, new Vector3(0f, 1.01f, 0.16f), new Vector3(0.09f, 0.07f, 0.02f), trim);
-            Visuals.Prim(PrimitiveType.Cube, model, new Vector3(0.14f, 0.97f, 0.14f), new Vector3(0.08f, 0.1f, 0.05f), leather); // pouch
+            Body(PrimitiveType.Cube, model, new Vector3(0f, 0.9f, 0f), new Vector3(0.4f, 0.16f, 0.24f), trousers);
+            Body(PrimitiveType.Cylinder, model, new Vector3(0f, 0.93f, 0f), new Vector3(0.5f, 0.09f, 0.34f), tunic);
+            Body(PrimitiveType.Cylinder, model, new Vector3(0f, 0.85f, 0f), new Vector3(0.51f, 0.012f, 0.35f), trim);
+            Body(PrimitiveType.Capsule, model, new Vector3(0f, 1.2f, 0f), new Vector3(0.5f, 0.38f, 0.32f), tunic);
+            Body(PrimitiveType.Cube, model, new Vector3(0f, 1.24f, 0.155f), new Vector3(0.05f, 0.36f, 0.02f), trim);
+            Body(PrimitiveType.Cube, model, new Vector3(0f, 1.42f, 0.14f), new Vector3(0.24f, 0.04f, 0.04f), trim);
+            Body(PrimitiveType.Cylinder, model, new Vector3(0f, 1.01f, 0f), new Vector3(0.45f, 0.03f, 0.31f), leather);
+            Body(PrimitiveType.Cube, model, new Vector3(0f, 1.01f, 0.16f), new Vector3(0.09f, 0.07f, 0.02f), trim);
+            Body(PrimitiveType.Cube, model, new Vector3(0.14f, 0.97f, 0.14f), new Vector3(0.08f, 0.1f, 0.05f), leather); // pouch
 
             // Shoulder pads.
-            Visuals.Prim(PrimitiveType.Sphere, model, new Vector3(-0.27f, 1.43f, 0f), new Vector3(0.22f, 0.14f, 0.24f), steel);
-            Visuals.Prim(PrimitiveType.Sphere, model, new Vector3(0.27f, 1.43f, 0f), new Vector3(0.22f, 0.14f, 0.24f), steel);
+            Body(PrimitiveType.Sphere, model, new Vector3(-0.27f, 1.43f, 0f), new Vector3(0.22f, 0.14f, 0.24f), steel);
+            Body(PrimitiveType.Sphere, model, new Vector3(0.27f, 1.43f, 0f), new Vector3(0.22f, 0.14f, 0.24f), steel);
 
             // Head: neck, face, ears, hair with a fringe, eyes, brows, nose and mouth.
-            Visuals.Prim(PrimitiveType.Cylinder, model, new Vector3(0f, 1.51f, 0f), new Vector3(0.12f, 0.05f, 0.12f), skin);
-            Visuals.Prim(PrimitiveType.Sphere, model, new Vector3(0f, 1.69f, 0f), new Vector3(0.32f, 0.36f, 0.32f), skin);
-            Visuals.Prim(PrimitiveType.Sphere, model, new Vector3(-0.16f, 1.68f, 0f), new Vector3(0.05f, 0.09f, 0.06f), skin);
-            Visuals.Prim(PrimitiveType.Sphere, model, new Vector3(0.16f, 1.68f, 0f), new Vector3(0.05f, 0.09f, 0.06f), skin);
-            Visuals.Prim(PrimitiveType.Sphere, model, new Vector3(0f, 1.77f, -0.03f), new Vector3(0.35f, 0.28f, 0.35f), hair);
-            Visuals.Prim(PrimitiveType.Cube, model, new Vector3(0f, 1.82f, 0.12f), new Vector3(0.27f, 0.07f, 0.08f), hair);
-            Visuals.Prim(PrimitiveType.Sphere, model, new Vector3(0f, 1.63f, -0.12f), new Vector3(0.3f, 0.26f, 0.12f), hair);
-            Visuals.Prim(PrimitiveType.Sphere, model, new Vector3(-0.065f, 1.7f, 0.145f), Vector3.one * 0.045f, dark);
-            Visuals.Prim(PrimitiveType.Sphere, model, new Vector3(0.065f, 1.7f, 0.145f), Vector3.one * 0.045f, dark);
-            Visuals.Prim(PrimitiveType.Cube, model, new Vector3(-0.065f, 1.745f, 0.15f), new Vector3(0.07f, 0.015f, 0.02f), hair);
-            Visuals.Prim(PrimitiveType.Cube, model, new Vector3(0.065f, 1.745f, 0.15f), new Vector3(0.07f, 0.015f, 0.02f), hair);
-            Visuals.Prim(PrimitiveType.Cube, model, new Vector3(0f, 1.66f, 0.165f), new Vector3(0.04f, 0.06f, 0.05f), skin * 0.92f);
-            Visuals.Prim(PrimitiveType.Cube, model, new Vector3(0f, 1.6f, 0.15f), new Vector3(0.08f, 0.013f, 0.02f), new Color(0.55f, 0.2f, 0.2f));
+            Body(PrimitiveType.Cylinder, model, new Vector3(0f, 1.51f, 0f), new Vector3(0.12f, 0.05f, 0.12f), skin);
+            Body(PrimitiveType.Sphere, model, new Vector3(0f, 1.69f, 0f), new Vector3(0.32f, 0.36f, 0.32f), skin);
+            Body(PrimitiveType.Sphere, model, new Vector3(-0.16f, 1.68f, 0f), new Vector3(0.05f, 0.09f, 0.06f), skin);
+            Body(PrimitiveType.Sphere, model, new Vector3(0.16f, 1.68f, 0f), new Vector3(0.05f, 0.09f, 0.06f), skin);
+            Body(PrimitiveType.Sphere, model, new Vector3(0f, 1.77f, -0.03f), new Vector3(0.35f, 0.28f, 0.35f), hair);
+            Body(PrimitiveType.Cube, model, new Vector3(0f, 1.82f, 0.12f), new Vector3(0.27f, 0.07f, 0.08f), hair);
+            Body(PrimitiveType.Sphere, model, new Vector3(0f, 1.63f, -0.12f), new Vector3(0.3f, 0.26f, 0.12f), hair);
+            Body(PrimitiveType.Sphere, model, new Vector3(-0.065f, 1.7f, 0.145f), Vector3.one * 0.045f, dark);
+            Body(PrimitiveType.Sphere, model, new Vector3(0.065f, 1.7f, 0.145f), Vector3.one * 0.045f, dark);
+            Body(PrimitiveType.Cube, model, new Vector3(-0.065f, 1.745f, 0.15f), new Vector3(0.07f, 0.015f, 0.02f), hair);
+            Body(PrimitiveType.Cube, model, new Vector3(0.065f, 1.745f, 0.15f), new Vector3(0.07f, 0.015f, 0.02f), hair);
+            Body(PrimitiveType.Cube, model, new Vector3(0f, 1.66f, 0.165f), new Vector3(0.04f, 0.06f, 0.05f), skin * 0.92f);
+            Body(PrimitiveType.Cube, model, new Vector3(0f, 1.6f, 0.15f), new Vector3(0.08f, 0.013f, 0.02f), new Color(0.55f, 0.2f, 0.2f));
 
             // Arms from the shoulders: sleeve, forearm, hand. The right one holds tools, the left the shield.
             armPivot = Limb("Right arm", new Vector3(0.33f, 1.38f, 0f));
             armLeft = Limb("Left arm", new Vector3(-0.33f, 1.38f, 0f));
             foreach (var arm in new[] { armPivot, armLeft })
             {
-                Visuals.Prim(PrimitiveType.Capsule, arm, new Vector3(0f, -0.16f, 0f), new Vector3(0.14f, 0.18f, 0.14f), tunic);
-                Visuals.Prim(PrimitiveType.Cylinder, arm, new Vector3(0f, -0.3f, 0f), new Vector3(0.15f, 0.015f, 0.15f), trim);
-                Visuals.Prim(PrimitiveType.Capsule, arm, new Vector3(0f, -0.43f, 0f), new Vector3(0.12f, 0.15f, 0.12f), skin);
-                Visuals.Prim(PrimitiveType.Sphere, arm, new Vector3(0f, -0.58f, 0.01f), Vector3.one * 0.11f, skin);
+                Body(PrimitiveType.Capsule, arm, new Vector3(0f, -0.16f, 0f), new Vector3(0.14f, 0.18f, 0.14f), tunic);
+                Body(PrimitiveType.Cylinder, arm, new Vector3(0f, -0.3f, 0f), new Vector3(0.15f, 0.015f, 0.15f), trim);
+                Body(PrimitiveType.Capsule, arm, new Vector3(0f, -0.43f, 0f), new Vector3(0.12f, 0.15f, 0.12f), skin);
+                Body(PrimitiveType.Sphere, arm, new Vector3(0f, -0.58f, 0.01f), Vector3.one * 0.11f, skin);
             }
 
             // A red cape with a gold hem, hanging from the shoulders; it flies back as you move.
             cape = Limb("Cape", new Vector3(0f, 1.46f, -0.17f));
-            Visuals.Prim(PrimitiveType.Cube, cape, new Vector3(0f, -0.47f, 0f), new Vector3(0.5f, 0.94f, 0.03f), new Color(0.62f, 0.08f, 0.1f));
-            Visuals.Prim(PrimitiveType.Cube, cape, new Vector3(0f, -0.93f, 0f), new Vector3(0.52f, 0.05f, 0.035f), trim);
-            Visuals.Prim(PrimitiveType.Cube, cape, new Vector3(0f, 0f, 0.02f), new Vector3(0.46f, 0.05f, 0.05f), trim);
+            Body(PrimitiveType.Cube, cape, new Vector3(0f, -0.47f, 0f), new Vector3(0.5f, 0.94f, 0.03f), new Color(0.62f, 0.08f, 0.1f));
+            Body(PrimitiveType.Cube, cape, new Vector3(0f, -0.93f, 0f), new Vector3(0.52f, 0.05f, 0.035f), trim);
+            Body(PrimitiveType.Cube, cape, new Vector3(0f, 0f, 0.02f), new Vector3(0.46f, 0.05f, 0.05f), trim);
 
             // Where weapons and tools go (Bone.Hand) and shields (Bone.ShieldArm).
             hand = Holder("Hand", armPivot, new Vector3(0f, -0.6f, 0.05f));
@@ -258,11 +262,11 @@ namespace Epacenur.Runtime
             hoverMarker = new GameObject("Hover tile");
             var c = new Color(1f, 0.95f, 0.4f);
             const float t = 0.05f, y = 0.03f;
-            Visuals.Prim(PrimitiveType.Cube, hoverMarker.transform, new Vector3(0f, y, 0.5f), new Vector3(1f, 0.01f, t), c);
-            Visuals.Prim(PrimitiveType.Cube, hoverMarker.transform, new Vector3(0f, y, -0.5f), new Vector3(1f, 0.01f, t), c);
-            Visuals.Prim(PrimitiveType.Cube, hoverMarker.transform, new Vector3(0.5f, y, 0f), new Vector3(t, 0.01f, 1f), c);
-            Visuals.Prim(PrimitiveType.Cube, hoverMarker.transform, new Vector3(-0.5f, y, 0f), new Vector3(t, 0.01f, 1f), c);
-            destMarker = Visuals.Prim(PrimitiveType.Cube, null, Vector3.zero, new Vector3(0.35f, 0.02f, 0.35f), new Color(0.9f, 0.2f, 0.15f));
+            Body(PrimitiveType.Cube, hoverMarker.transform, new Vector3(0f, y, 0.5f), new Vector3(1f, 0.01f, t), c);
+            Body(PrimitiveType.Cube, hoverMarker.transform, new Vector3(0f, y, -0.5f), new Vector3(1f, 0.01f, t), c);
+            Body(PrimitiveType.Cube, hoverMarker.transform, new Vector3(0.5f, y, 0f), new Vector3(t, 0.01f, 1f), c);
+            Body(PrimitiveType.Cube, hoverMarker.transform, new Vector3(-0.5f, y, 0f), new Vector3(t, 0.01f, 1f), c);
+            destMarker = Body(PrimitiveType.Cube, null, Vector3.zero, new Vector3(0.35f, 0.02f, 0.35f), new Color(0.9f, 0.2f, 0.15f));
             destMarker.name = "Destination";
             hoverMarker.SetActive(false);
             destMarker.SetActive(false);
